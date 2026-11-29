@@ -251,13 +251,27 @@ class SubscriberDetailsScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('تفاصيل وسجل المشترك'),
         actions: [
-          IconButton(
-            tooltip: 'حذف المشترك',
-            icon: const Icon(Icons.delete_outline, color: AppColors.debtRed),
-            onPressed: () async {
-              await AppDialogs.showDeleteSubscriberConfirm(context, ref, liveSub);
-              if (context.mounted) Navigator.pop(context);
+          PopupMenuButton<String>(
+            tooltip: 'خيارات المشترك',
+            icon: const Icon(Icons.more_vert),
+            onSelected: (value) async {
+              if (value == 'delete') {
+                await AppDialogs.showDeleteSubscriberConfirm(context, ref, liveSub);
+                if (context.mounted) Navigator.pop(context);
+              }
             },
+            itemBuilder: (context) => [
+              const PopupMenuItem(
+                value: 'delete',
+                child: Row(
+                  children: [
+                    Icon(Icons.delete_outline, color: AppColors.debtRed),
+                    SizedBox(width: 8),
+                    Text('حذف المشترك'),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
