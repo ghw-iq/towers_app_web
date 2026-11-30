@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/constants.dart';
+import '../features/towers/presentation/towers_screen.dart' as monitoring;
 import '../providers/app_providers.dart';
 import 'home/home_screen.dart';
 import 'towers/towers_screen.dart';
@@ -13,7 +14,8 @@ class MainNavigationScreen extends ConsumerStatefulWidget {
   const MainNavigationScreen({super.key});
 
   @override
-  ConsumerState<MainNavigationScreen> createState() => _MainNavigationScreenState();
+  ConsumerState<MainNavigationScreen> createState() =>
+      _MainNavigationScreenState();
 }
 
 class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
@@ -22,6 +24,7 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
   final List<Widget> _screens = const [
     HomeScreen(),
     TowersScreen(),
+    monitoring.TowersScreen(),
     SubscriptionsScreen(),
     ReportsScreen(),
     ProfileScreen(),
@@ -36,7 +39,8 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
   }
 
   Future<void> _runAutoBackupCheck() async {
-    final triggered = await ref.read(appServiceProvider).checkAndTriggerAutoBackup();
+    final triggered =
+        await ref.read(appServiceProvider).checkAndTriggerAutoBackup();
     if (triggered && mounted) {
       ref.invalidate(profileProvider);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -46,7 +50,8 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
               Icon(Icons.auto_awesome, color: Colors.white, size: 20),
               SizedBox(width: 8),
               Expanded(
-                child: Text('تم تنزيل النسخة الاحتياطية التلقائية للإكسل بنجاح'),
+                child:
+                    Text('تم تنزيل النسخة الاحتياطية التلقائية للإكسل بنجاح'),
               ),
             ],
           ),
@@ -96,12 +101,21 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
               label: 'الأبراج',
             ),
             NavigationDestination(
-              icon: Icon(Icons.monetization_on_outlined, color: AppColors.textSecondary),
-              selectedIcon: Icon(Icons.monetization_on, color: AppColors.primary),
+              icon: Icon(Icons.monitor_heart_outlined,
+                  color: AppColors.textSecondary),
+              selectedIcon: Icon(Icons.monitor_heart, color: AppColors.primary),
+              label: 'المراقبة',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.monetization_on_outlined,
+                  color: AppColors.textSecondary),
+              selectedIcon:
+                  Icon(Icons.monetization_on, color: AppColors.primary),
               label: 'الأرباح',
             ),
             NavigationDestination(
-              icon: Icon(Icons.bar_chart_outlined, color: AppColors.textSecondary),
+              icon: Icon(Icons.bar_chart_outlined,
+                  color: AppColors.textSecondary),
               selectedIcon: Icon(Icons.bar_chart, color: AppColors.primary),
               label: 'التقارير',
             ),
