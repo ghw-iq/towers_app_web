@@ -7,8 +7,6 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../core/database/database_helper.dart';
 import '../../../core/widgets/app_feedback.dart';
-import '../../devices/data/models/device_model.dart';
-import '../../devices/data/services/mikrotik_service.dart';
 import '../../devices/data/services/snmp_service.dart';
 import '../data/models/tower_model.dart';
 import 'tower_devices_screen.dart';
@@ -23,7 +21,6 @@ class TowersScreen extends StatefulWidget {
 
 class _TowersScreenState extends State<TowersScreen> {
   final _database = DatabaseHelper.instance;
-  final _mikroTikService = const MikroTikService();
   final _snmpService = SnmpService();
   List<TowerModel> _towers = const [];
   Map<int, int> _deviceCounts = const {};
@@ -104,14 +101,7 @@ class _TowersScreenState extends State<TowersScreen> {
             return;
           }
           try {
-            final metrics = await switch (device.manufacturer) {
-              DeviceManufacturer.mikrotik => _mikroTikService.readMetrics(
-                  device,
-                ),
-              DeviceManufacturer.ubnt ||
-              DeviceManufacturer.mimosa =>
-                _snmpService.readMetrics(device),
-            };
+            final metrics = await _snmpService.readMetrics(device);
             if (metrics.online) {
               online++;
             } else {

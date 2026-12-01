@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 
 import '../data/models/device_metrics.dart';
 import '../data/models/device_model.dart';
-import '../data/services/mikrotik_service.dart';
 import '../data/services/snmp_service.dart';
 
 class DeviceDetailsScreen extends StatefulWidget {
@@ -21,7 +20,6 @@ class DeviceDetailsScreen extends StatefulWidget {
 class _DeviceDetailsScreenState extends State<DeviceDetailsScreen> {
   static const _refreshInterval = Duration(seconds: 3);
 
-  final _mikroTikService = const MikroTikService();
   late final SnmpService _snmpService;
   final List<_TrafficSample> _history = [];
   Timer? _timer;
@@ -49,13 +47,7 @@ class _DeviceDetailsScreenState extends State<DeviceDetailsScreen> {
     }
     _polling = true;
     try {
-      final metrics = switch (widget.device.manufacturer) {
-        DeviceManufacturer.mikrotik => await _mikroTikService.readMetrics(
-          widget.device,
-        ),
-        DeviceManufacturer.ubnt || DeviceManufacturer.mimosa =>
-          await _snmpService.readMetrics(widget.device),
-      };
+      final metrics = await _snmpService.readMetrics(widget.device);
       if (!mounted) {
         return;
       }

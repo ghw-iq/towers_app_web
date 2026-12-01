@@ -13,7 +13,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const _databaseName = 'tower_monitor.db';
-  static const _databaseVersion = 3;
+  static const _databaseVersion = 4;
 
   Future<Database>? _databaseFuture;
 
@@ -73,17 +73,7 @@ class DatabaseHelper {
           connected_clients_oid TEXT,
           signal_dbm_oid TEXT,
           FOREIGN KEY (tower_id) REFERENCES towers (id) ON DELETE CASCADE,
-          CHECK (
-            (manufacturer = 'mikrotik'
-              AND username IS NOT NULL
-              AND password IS NOT NULL
-              AND snmp_community IS NULL)
-            OR
-            (manufacturer IN ('ubnt', 'mimosa')
-              AND username IS NULL
-              AND password IS NULL
-              AND snmp_community IS NOT NULL)
-          )
+          CHECK (snmp_community IS NOT NULL AND length(snmp_community) > 0)
         )
       ''')
       ..execute('CREATE INDEX devices_tower_id_idx ON devices (tower_id)')
@@ -114,6 +104,56 @@ class DatabaseHelper {
       );
       await db.execute('ALTER TABLE devices ADD COLUMN signal_dbm_oid TEXT');
     }
+    if (oldVersion < 4) {
+      await _migrateDevicesToSnmp(db);
+    }
+  }
+
+  Future<void> _migrateDevicesToSnmp(Database db) async {
+    await db.execute('''
+      CREATE TABLE devices_snmp (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        tower_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        manufacturer TEXT NOT NULL
+          CHECK (manufacturer IN ('mikrotik', 'ubnt', 'mimosa')),
+        device_role TEXT NOT NULL
+          CHECK (device_role IN ('sector', 'ptp_link')),
+        ip_address TEXT NOT NULL,
+        port INTEGER NOT NULL CHECK (port BETWEEN 1 AND 65535),
+        username TEXT,
+        password TEXT,
+        snmp_community TEXT NOT NULL CHECK (length(snmp_community) > 0),
+        ccq_oid TEXT,
+        connected_clients_oid TEXT,
+        signal_dbm_oid TEXT,
+        FOREIGN KEY (tower_id) REFERENCES towers (id) ON DELETE CASCADE
+      )
+    ''');
+    await db.execute('''
+      INSERT INTO devices_snmp (
+        id, tower_id, name, manufacturer, device_role, ip_address, port,
+        username, password, snmp_community, ccq_oid, connected_clients_oid,
+        signal_dbm_oid
+      )
+      SELECT
+        id, tower_id, name, manufacturer, device_role, ip_address,
+        CASE WHEN manufacturer = 'mikrotik' THEN 161 ELSE port END,
+        username, password,
+        CASE
+          WHEN manufacturer = 'mimosa'
+            THEN COALESCE(NULLIF(snmp_community, ''), 'mimosa')
+          ELSE COALESCE(NULLIF(snmp_community, ''), 'public')
+        END,
+        ccq_oid, connected_clients_oid, signal_dbm_oid
+      FROM devices
+    ''');
+    await db.execute('DROP TABLE devices');
+    await db.execute('ALTER TABLE devices_snmp RENAME TO devices');
+    await db.execute('CREATE INDEX devices_tower_id_idx ON devices (tower_id)');
+    await db.execute(
+      'CREATE INDEX devices_role_idx ON devices (tower_id, device_role)',
+    );
   }
 
   Future<int> insertTower(TowerModel tower) async {

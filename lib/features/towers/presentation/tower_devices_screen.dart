@@ -4,7 +4,6 @@ import '../../../core/database/database_helper.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../devices/data/models/device_metrics.dart';
 import '../../devices/data/models/device_model.dart';
-import '../../devices/data/services/mikrotik_service.dart';
 import '../../devices/data/services/snmp_service.dart';
 import '../../devices/presentation/device_details_screen.dart';
 import '../../devices/presentation/device_form_screen.dart';
@@ -21,7 +20,6 @@ class TowerDevicesScreen extends StatefulWidget {
 
 class _TowerDevicesScreenState extends State<TowerDevicesScreen> {
   final _database = DatabaseHelper.instance;
-  final _mikroTikService = const MikroTikService();
   final _snmpService = SnmpService();
 
   List<DeviceModel> _devices = const [];
@@ -62,11 +60,7 @@ class _TowerDevicesScreenState extends State<TowerDevicesScreen> {
   }
 
   Future<DeviceMetrics> _readMetrics(DeviceModel device) {
-    return switch (device.manufacturer) {
-      DeviceManufacturer.mikrotik => _mikroTikService.readMetrics(device),
-      DeviceManufacturer.ubnt ||
-      DeviceManufacturer.mimosa => _snmpService.readMetrics(device),
-    };
+    return _snmpService.readMetrics(device);
   }
 
   Future<void> _probeAll() async {

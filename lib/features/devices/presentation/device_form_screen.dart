@@ -4,7 +4,6 @@ import '../../../core/database/database_helper.dart';
 import '../../../core/network/ip_address_validator.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../data/models/device_model.dart';
-import '../data/services/mikrotik_service.dart';
 import '../data/services/snmp_service.dart';
 
 class DeviceFormScreen extends StatefulWidget {
@@ -22,15 +21,12 @@ class _DeviceFormScreenState extends State<DeviceFormScreen> {
   late final TextEditingController _nameController;
   late final TextEditingController _ipController;
   late final TextEditingController _portController;
-  late final TextEditingController _usernameController;
-  late final TextEditingController _passwordController;
   late final TextEditingController _communityController;
   late final TextEditingController _ccqOidController;
   late final TextEditingController _clientsOidController;
   late final TextEditingController _signalOidController;
   DeviceManufacturer _manufacturer = DeviceManufacturer.mikrotik;
   DeviceRole _role = DeviceRole.sector;
-  bool _obscurePassword = true;
   bool _saving = false;
   bool _testing = false;
 
@@ -43,10 +39,8 @@ class _DeviceFormScreenState extends State<DeviceFormScreen> {
     _nameController = TextEditingController(text: device?.name ?? '');
     _ipController = TextEditingController(text: device?.ipAddress ?? '');
     _portController = TextEditingController(
-      text: (device?.port ?? _defaultPort(_manufacturer)).toString(),
+      text: (device?.port ?? _defaultPort()).toString(),
     );
-    _usernameController = TextEditingController(text: device?.username ?? '');
-    _passwordController = TextEditingController(text: device?.password ?? '');
     _communityController = TextEditingController(
       text: device?.snmpCommunity ?? _defaultCommunity(_manufacturer),
     );
@@ -59,8 +53,7 @@ class _DeviceFormScreenState extends State<DeviceFormScreen> {
     );
   }
 
-  static int _defaultPort(DeviceManufacturer manufacturer) =>
-      manufacturer == DeviceManufacturer.mikrotik ? 8728 : 161;
+  static int _defaultPort() => 161;
 
   static String _defaultCommunity(DeviceManufacturer manufacturer) =>
       manufacturer == DeviceManufacturer.mimosa ? 'mimosa' : 'public';
@@ -70,8 +63,6 @@ class _DeviceFormScreenState extends State<DeviceFormScreen> {
     _nameController.dispose();
     _ipController.dispose();
     _portController.dispose();
-    _usernameController.dispose();
-    _passwordController.dispose();
     _communityController.dispose();
     _ccqOidController.dispose();
     _clientsOidController.dispose();
@@ -89,23 +80,15 @@ class _DeviceFormScreenState extends State<DeviceFormScreen> {
       ipAddress: _ipController.text.trim(),
       port: int.parse(_portController.text.trim()),
       username: _manufacturer == DeviceManufacturer.mikrotik
-          ? _usernameController.text.trim()
+          ? widget.device?.username
           : null,
       password: _manufacturer == DeviceManufacturer.mikrotik
-          ? _passwordController.text
+          ? widget.device?.password
           : null,
-      snmpCommunity: _manufacturer == DeviceManufacturer.mikrotik
-          ? null
-          : _communityController.text.trim(),
-      ccqOid: _manufacturer == DeviceManufacturer.mikrotik
-          ? null
-          : _emptyToNull(_ccqOidController.text),
-      connectedClientsOid: _manufacturer == DeviceManufacturer.mikrotik
-          ? null
-          : _emptyToNull(_clientsOidController.text),
-      signalDbmOid: _manufacturer == DeviceManufacturer.mikrotik
-          ? null
-          : _emptyToNull(_signalOidController.text),
+      snmpCommunity: _communityController.text.trim(),
+      ccqOid: _emptyToNull(_ccqOidController.text),
+      connectedClientsOid: _emptyToNull(_clientsOidController.text),
+      signalDbmOid: _emptyToNull(_signalOidController.text),
     );
   }
 
@@ -150,13 +133,7 @@ class _DeviceFormScreenState extends State<DeviceFormScreen> {
     setState(() => _testing = true);
     try {
       final device = _buildDevice();
-      switch (_manufacturer) {
-        case DeviceManufacturer.mikrotik:
-          await const MikroTikService().testConnection(device);
-        case DeviceManufacturer.ubnt:
-        case DeviceManufacturer.mimosa:
-          await SnmpService().testConnection(device);
-      }
+      await SnmpService().testConnection(device);
       if (mounted) {
         showAppMessage(context, 'نجح الاتصال وقراءة بيانات الجهاز.');
       }
@@ -199,7 +176,6 @@ class _DeviceFormScreenState extends State<DeviceFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isMikroTik = _manufacturer == DeviceManufacturer.mikrotik;
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.device == null ? 'إضافة جهاز' : 'تعديل الجهاز'),
@@ -247,14 +223,13 @@ class _DeviceFormScreenState extends State<DeviceFormScreen> {
                         if (manufacturer == null) {
                           return;
                         }
-                        final oldDefault = _defaultPort(_manufacturer);
+                        final oldDefault = _defaultPort();
                         final oldCommunityDefault = _defaultCommunity(
                           _manufacturer,
                         );
                         setState(() {
                           if (_portController.text == '$oldDefault') {
-                            _portController.text =
-                                '${_defaultPort(manufacturer)}';
+                            _portController.text = '${_defaultPort()}';
                           }
                           if (_communityController.text ==
                               oldCommunityDefault) {
@@ -306,98 +281,61 @@ class _DeviceFormScreenState extends State<DeviceFormScreen> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _portController,
-                decoration: InputDecoration(
-                  labelText: isMikroTik ? 'منفذ API' : 'منفذ SNMP',
-                  helperText: isMikroTik ? 'الافتراضي 8728' : 'الافتراضي 161',
-                  prefixIcon: const Icon(Icons.settings_ethernet),
+                decoration: const InputDecoration(
+                  labelText: 'منفذ SNMP',
+                  helperText: 'الافتراضي 161',
+                  prefixIcon: Icon(Icons.settings_ethernet),
                 ),
                 keyboardType: TextInputType.number,
-                textInputAction: isMikroTik
-                    ? TextInputAction.next
-                    : TextInputAction.done,
+                textInputAction: TextInputAction.done,
                 validator: _validatePort,
               ),
               const SizedBox(height: 8),
-              if (isMikroTik) ...[
-                TextFormField(
-                  controller: _usernameController,
-                  decoration: const InputDecoration(
-                    labelText: 'اسم المستخدم',
-                    prefixIcon: Icon(Icons.person_outline),
-                  ),
-                  textInputAction: TextInputAction.next,
-                  validator: (value) => _requiredText(value, 'اسم المستخدم'),
+              TextFormField(
+                controller: _communityController,
+                decoration: InputDecoration(
+                  labelText: 'SNMP Community',
+                  hintText: _defaultCommunity(_manufacturer),
+                  prefixIcon: const Icon(Icons.vpn_key_outlined),
+                  helperText: 'يفضل ضبط Community للقراءة فقط على الجهاز.',
                 ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _passwordController,
-                  obscureText: _obscurePassword,
-                  decoration: InputDecoration(
-                    labelText: 'كلمة المرور',
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    suffixIcon: IconButton(
-                      tooltip: _obscurePassword
-                          ? 'إظهار كلمة المرور'
-                          : 'إخفاء كلمة المرور',
-                      onPressed: () =>
-                          setState(() => _obscurePassword = !_obscurePassword),
-                      icon: Icon(
-                        _obscurePassword
-                            ? Icons.visibility
-                            : Icons.visibility_off,
-                      ),
-                    ),
-                  ),
-                  textInputAction: TextInputAction.done,
-                  validator: (value) => _requiredText(value, 'كلمة المرور'),
+                textInputAction: TextInputAction.done,
+                validator: (value) => _requiredText(value, 'SNMP Community'),
+              ),
+              const SizedBox(height: 8),
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: const Text('معرّفات OID لمقاييس الراديو'),
+                subtitle: const Text(
+                  'اختياري — تختلف حسب الطراز والبرنامج الثابت',
                 ),
-              ] else ...[
-                TextFormField(
-                  controller: _communityController,
-                  decoration: InputDecoration(
-                    labelText: 'SNMP Community',
-                    hintText: _defaultCommunity(_manufacturer),
-                    prefixIcon: Icon(Icons.vpn_key_outlined),
-                    helperText: 'يفضل ضبط Community للقراءة فقط على الجهاز.',
+                children: [
+                  TextFormField(
+                    controller: _ccqOidController,
+                    decoration: const InputDecoration(
+                      labelText: 'OID — CCQ (%)',
+                      helperText: 'أدخل OID كاملاً مع رقم الـ instance.',
+                    ),
+                    validator: _validateOptionalOid,
                   ),
-                  textInputAction: TextInputAction.done,
-                  validator: (value) => _requiredText(value, 'SNMP Community'),
-                ),
-                const SizedBox(height: 8),
-                ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  title: const Text('معرّفات OID لمقاييس الراديو'),
-                  subtitle: const Text(
-                    'اختياري — تختلف حسب الطراز والبرنامج الثابت',
+                  TextFormField(
+                    controller: _clientsOidController,
+                    decoration: const InputDecoration(
+                      labelText: 'OID — عدد العملاء المتصلين',
+                      helperText: 'أدخل OID كاملاً مع رقم الـ instance.',
+                    ),
+                    validator: _validateOptionalOid,
                   ),
-                  children: [
-                    TextFormField(
-                      controller: _ccqOidController,
-                      decoration: const InputDecoration(
-                        labelText: 'OID — CCQ (%)',
-                        helperText: 'أدخل OID كاملاً مع رقم الـ instance.',
-                      ),
-                      validator: _validateOptionalOid,
+                  TextFormField(
+                    controller: _signalOidController,
+                    decoration: const InputDecoration(
+                      labelText: 'OID — قوة الإشارة (dBm)',
+                      helperText: 'أدخل OID كاملاً مع رقم الـ instance.',
                     ),
-                    TextFormField(
-                      controller: _clientsOidController,
-                      decoration: const InputDecoration(
-                        labelText: 'OID — عدد العملاء المتصلين',
-                        helperText: 'أدخل OID كاملاً مع رقم الـ instance.',
-                      ),
-                      validator: _validateOptionalOid,
-                    ),
-                    TextFormField(
-                      controller: _signalOidController,
-                      decoration: const InputDecoration(
-                        labelText: 'OID — قوة الإشارة (dBm)',
-                        helperText: 'أدخل OID كاملاً مع رقم الـ instance.',
-                      ),
-                      validator: _validateOptionalOid,
-                    ),
-                  ],
-                ),
-              ],
+                    validator: _validateOptionalOid,
+                  ),
+                ],
+              ),
               const SizedBox(height: 22),
               OutlinedButton.icon(
                 onPressed: _testing || _saving ? null : _testConnection,

@@ -35,6 +35,7 @@ class SnmpServiceIo {
   static const _versionProbeTimeout = Duration(seconds: 2);
   static const _ethernetCsmacd = 6;
   static const _mimosaEnterprisePrefix = '1.3.6.1.4.1.43356';
+  static const _mikroTikEnterprisePrefix = '1.3.6.1.4.1.14988';
   static const _ubiquitiEnterprisePrefixes = [
     '1.3.6.1.4.1.41112',
     '1.3.6.1.4.1.10002.1',
@@ -80,21 +81,6 @@ class SnmpServiceIo {
     String? interfaceName,
     int? interfaceIndex,
   }) async {
-    if (device.manufacturer == DeviceManufacturer.mikrotik) {
-      throw ArgumentError.value(
-        device.manufacturer,
-        'device.manufacturer',
-        'SnmpService supports UBNT and Mimosa devices.',
-      );
-    }
-    if (device.manufacturer != DeviceManufacturer.ubnt &&
-        device.manufacturer != DeviceManufacturer.mimosa) {
-      throw ArgumentError.value(
-        device.manufacturer,
-        'device.manufacturer',
-        'Unsupported SNMP device manufacturer.',
-      );
-    }
     if (maximumInterfaces < 1) {
       throw ArgumentError.value(
         maximumInterfaces,
@@ -410,6 +396,9 @@ class SnmpServiceIo {
     }
     if (_isInOidSubtree(_mimosaEnterprisePrefix, sysObjectId)) {
       return DeviceManufacturer.mimosa;
+    }
+    if (_isInOidSubtree(_mikroTikEnterprisePrefix, sysObjectId)) {
+      return DeviceManufacturer.mikrotik;
     }
     if (_ubiquitiEnterprisePrefixes.any(
       (prefix) => _isInOidSubtree(prefix, sysObjectId),

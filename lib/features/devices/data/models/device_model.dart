@@ -45,8 +45,7 @@ class DeviceModel {
     this.ccqOid,
     this.connectedClientsOid,
     this.signalDbmOid,
-  }) : port =
-           port ?? (manufacturer == DeviceManufacturer.mikrotik ? 8728 : 161);
+  }) : port = port ?? 161;
 
   final int? id;
   final int towerId;
@@ -63,19 +62,24 @@ class DeviceModel {
   final String? signalDbmOid;
 
   factory DeviceModel.fromMap(Map<String, Object?> map) {
+    final manufacturer = DeviceManufacturerValue.fromDatabaseValue(
+      map['manufacturer'] as String,
+    );
+    final storedCommunity = map['snmp_community'] as String?;
+    final isLegacyMikroTik =
+        manufacturer == DeviceManufacturer.mikrotik &&
+        (storedCommunity == null || storedCommunity.isEmpty);
     return DeviceModel(
       id: map['id'] as int?,
       towerId: map['tower_id'] as int,
       name: map['name'] as String,
-      manufacturer: DeviceManufacturerValue.fromDatabaseValue(
-        map['manufacturer'] as String,
-      ),
+      manufacturer: manufacturer,
       role: DeviceRoleValue.fromDatabaseValue(map['device_role'] as String),
       ipAddress: map['ip_address'] as String,
-      port: map['port'] as int?,
+      port: isLegacyMikroTik ? 161 : map['port'] as int?,
       username: map['username'] as String?,
       password: map['password'] as String?,
-      snmpCommunity: map['snmp_community'] as String?,
+      snmpCommunity: isLegacyMikroTik ? 'public' : storedCommunity,
       ccqOid: map['ccq_oid'] as String?,
       connectedClientsOid: map['connected_clients_oid'] as String?,
       signalDbmOid: map['signal_dbm_oid'] as String?,
