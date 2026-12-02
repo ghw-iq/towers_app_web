@@ -39,7 +39,8 @@ class AppDialogs {
                     const SizedBox(width: 8),
                     const Text(
                       'إضافة برج جديد',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      style:
+                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                     const Spacer(),
                     IconButton(
@@ -55,7 +56,8 @@ class AppDialogs {
                     labelText: 'اسم البرج *',
                     hintText: 'مثال: برج المنصور 1',
                   ),
-                  validator: (v) => AppValidators.validateRequired(v, 'اسم البرج'),
+                  validator: (v) =>
+                      AppValidators.validateRequired(v, 'اسم البرج'),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
@@ -98,7 +100,8 @@ class AppDialogs {
                       ? const SizedBox(
                           height: 20,
                           width: 20,
-                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                              color: Colors.white, strokeWidth: 2),
                         )
                       : const Text('حفظ البرج'),
                 ),
@@ -111,10 +114,13 @@ class AppDialogs {
   }
 
   /// 2. نافذة إضافة مشترك جديد (مع منع تكرار الرقم وإظهار رسالة واضحة)
-  static Future<void> showAddSubscriber(BuildContext context, WidgetRef ref) async {
+  static Future<void> showAddSubscriber(
+      BuildContext context, WidgetRef ref) async {
     final formKey = GlobalKey<FormState>();
     final nameController = TextEditingController();
     final phoneController = TextEditingController();
+    final ipAddressController = TextEditingController();
+    final macAddressController = TextEditingController();
     final debtController = TextEditingController(text: '0');
     final sellingPriceController = TextEditingController();
 
@@ -147,9 +153,11 @@ class AppDialogs {
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) {
-          final sellingPrice = double.tryParse(sellingPriceController.text) ?? 0.0;
-          final expectedProfit =
-              selectedPlan != null ? (sellingPrice - selectedPlan!.costPrice) : 0.0;
+          final sellingPrice =
+              double.tryParse(sellingPriceController.text) ?? 0.0;
+          final expectedProfit = selectedPlan != null
+              ? (sellingPrice - selectedPlan!.costPrice)
+              : 0.0;
 
           return Padding(
             padding: EdgeInsets.only(
@@ -171,7 +179,8 @@ class AppDialogs {
                         const SizedBox(width: 8),
                         const Text(
                           'إضافة مشترك جديد',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                              fontSize: 18, fontWeight: FontWeight.bold),
                         ),
                         const Spacer(),
                         IconButton(
@@ -183,9 +192,11 @@ class AppDialogs {
                     const SizedBox(height: 16),
                     DropdownButtonFormField<String>(
                       initialValue: selectedTowerId,
-                      decoration: const InputDecoration(labelText: 'البرج التابع له *'),
+                      decoration:
+                          const InputDecoration(labelText: 'البرج التابع له *'),
                       items: towers.map((t) {
-                        return DropdownMenuItem(value: t.id, child: Text(t.name));
+                        return DropdownMenuItem(
+                            value: t.id, child: Text(t.name));
                       }).toList(),
                       onChanged: (val) => setState(() => selectedTowerId = val),
                     ),
@@ -196,7 +207,8 @@ class AppDialogs {
                         labelText: 'اسم المشترك *',
                         hintText: 'الاسم الثلاثي أو اللقب',
                       ),
-                      validator: (v) => AppValidators.validateRequired(v, 'اسم المشترك'),
+                      validator: (v) =>
+                          AppValidators.validateRequired(v, 'اسم المشترك'),
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
@@ -214,6 +226,26 @@ class AppDialogs {
                       },
                     ),
                     const SizedBox(height: 12),
+                    TextFormField(
+                      controller: ipAddressController,
+                      keyboardType: TextInputType.text,
+                      decoration: const InputDecoration(
+                        labelText: 'عنوان IP للمشترك (اختياري)',
+                        hintText: 'مثال: 192.168.10.25',
+                        prefixIcon: Icon(Icons.lan_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: macAddressController,
+                      textCapitalization: TextCapitalization.characters,
+                      decoration: const InputDecoration(
+                        labelText: 'عنوان MAC للمشترك (اختياري)',
+                        hintText: 'AA:BB:CC:DD:EE:FF',
+                        prefixIcon: Icon(Icons.router_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
 
                     DropdownButtonFormField<SubscriptionPlan?>(
                       initialValue: selectedPlan,
@@ -229,7 +261,8 @@ class AppDialogs {
                         ...plans.map((p) {
                           return DropdownMenuItem<SubscriptionPlan?>(
                             value: p,
-                            child: Text('${p.name} (كلفة: ${p.costPrice.toStringAsFixed(0)} د.ع)'),
+                            child: Text(
+                                '${p.name} (كلفة: ${p.costPrice.toStringAsFixed(0)} د.ع)'),
                           );
                         }),
                       ],
@@ -245,7 +278,8 @@ class AppDialogs {
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: sellingPriceController,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
                         decoration: const InputDecoration(
                           labelText: 'بكم بيع الاشتراك للمشترك؟ (د.ع) *',
                           hintText: 'مثال: 35000',
@@ -253,9 +287,11 @@ class AppDialogs {
                         ),
                         validator: (v) {
                           if (selectedPlan == null) return null;
-                          if (v == null || v.trim().isEmpty) return 'يرجى إدخال سعر البيع';
+                          if (v == null || v.trim().isEmpty)
+                            return 'يرجى إدخال سعر البيع';
                           final val = double.tryParse(v);
-                          if (val == null || val <= 0) return 'أدخل سعراً صحيحاً أكبر من 0';
+                          if (val == null || val <= 0)
+                            return 'أدخل سعراً صحيحاً أكبر من 0';
                           return null;
                         },
                         onChanged: (_) => setState(() {}),
@@ -274,14 +310,17 @@ class AppDialogs {
                           children: [
                             Text(
                               'كلفة الشركة: ${selectedPlan!.costPrice.toStringAsFixed(0)} د.ع',
-                              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                              style: const TextStyle(
+                                  fontSize: 12, color: AppColors.textSecondary),
                             ),
                             Text(
                               'الربح: ${expectedProfit.toStringAsFixed(0)} د.ع',
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,
-                                color: expectedProfit >= 0 ? AppColors.paidGreen : AppColors.debtRed,
+                                color: expectedProfit >= 0
+                                    ? AppColors.paidGreen
+                                    : AppColors.debtRed,
                               ),
                             ),
                           ],
@@ -311,7 +350,8 @@ class AppDialogs {
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: debtController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
                       decoration: InputDecoration(
                         labelText: selectedPlan != null
                             ? 'ديون سابقة إضافية (اختياري - د.ع)'
@@ -319,8 +359,10 @@ class AppDialogs {
                         hintText: '0',
                       ),
                       validator: (v) {
-                        if (v == null || v.isEmpty) return 'يرجى إدخال المبلغ (أو 0)';
-                        if (double.tryParse(v) == null) return 'أدخل رقماً صحيحاً';
+                        if (v == null || v.isEmpty)
+                          return 'يرجى إدخال المبلغ (أو 0)';
+                        if (double.tryParse(v) == null)
+                          return 'أدخل رقماً صحيحاً';
                         return null;
                       },
                     ),
@@ -333,11 +375,13 @@ class AppDialogs {
                         decoration: BoxDecoration(
                           color: AppColors.debtRed.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: AppColors.debtRed.withValues(alpha: 0.5)),
+                          border: Border.all(
+                              color: AppColors.debtRed.withValues(alpha: 0.5)),
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.error_outline, color: AppColors.debtRed, size: 20),
+                            const Icon(Icons.error_outline,
+                                color: AppColors.debtRed, size: 20),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -365,15 +409,21 @@ class AppDialogs {
                                 errorMessage = null;
                               });
                               try {
-                                final debt = double.tryParse(debtController.text) ?? 0.0;
+                                final debt =
+                                    double.tryParse(debtController.text) ?? 0.0;
                                 final sell = selectedPlan != null
-                                    ? double.tryParse(sellingPriceController.text)
+                                    ? double.tryParse(
+                                        sellingPriceController.text)
                                     : null;
 
-                                await ref.read(appServiceProvider).addSubscriber(
+                                await ref
+                                    .read(appServiceProvider)
+                                    .addSubscriber(
                                       towerId: selectedTowerId!,
                                       fullName: nameController.text,
                                       phone: phoneController.text,
+                                      ipAddress: ipAddressController.text,
+                                      macAddress: macAddressController.text,
                                       initialDebt: debt,
                                       plan: selectedPlan,
                                       sellingPrice: sell,
@@ -389,18 +439,22 @@ class AppDialogs {
                               } catch (e) {
                                 if (ctx.mounted) {
                                   setState(() {
-                                    errorMessage = e.toString().replaceFirst('Exception: ', '');
+                                    errorMessage = e
+                                        .toString()
+                                        .replaceFirst('Exception: ', '');
                                   });
                                 }
                               } finally {
-                                if (ctx.mounted) setState(() => isLoading = false);
+                                if (ctx.mounted)
+                                  setState(() => isLoading = false);
                               }
                             },
                       child: isLoading
                           ? const SizedBox(
                               height: 20,
                               width: 20,
-                              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                  color: Colors.white, strokeWidth: 2),
                             )
                           : const Text('حفظ المشترك'),
                     ),
@@ -440,12 +494,17 @@ class AppDialogs {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) {
           final enteredAmount = double.tryParse(amountController.text) ?? 0.0;
-          final bool isCashPlan = !isPayment && selectedPlan != null && paymentMode == 'cash';
+          final bool isCashPlan =
+              !isPayment && selectedPlan != null && paymentMode == 'cash';
           final previewDebt = isPayment
-              ? (subscriber.debtAmount - enteredAmount).clamp(0.0, double.infinity)
-              : (isCashPlan ? subscriber.debtAmount : (subscriber.debtAmount + enteredAmount));
-          final expectedProfit =
-              (!isPayment && selectedPlan != null) ? (enteredAmount - selectedPlan!.costPrice) : 0.0;
+              ? (subscriber.debtAmount - enteredAmount)
+                  .clamp(0.0, double.infinity)
+              : (isCashPlan
+                  ? subscriber.debtAmount
+                  : (subscriber.debtAmount + enteredAmount));
+          final expectedProfit = (!isPayment && selectedPlan != null)
+              ? (enteredAmount - selectedPlan!.costPrice)
+              : 0.0;
 
           return Padding(
             padding: EdgeInsets.only(
@@ -464,14 +523,19 @@ class AppDialogs {
                     Row(
                       children: [
                         Icon(
-                          isPayment ? Icons.receipt_long : Icons.add_circle_outline,
-                          color: isPayment ? AppColors.secondary : AppColors.primary,
+                          isPayment
+                              ? Icons.receipt_long
+                              : Icons.add_circle_outline,
+                          color: isPayment
+                              ? AppColors.secondary
+                              : AppColors.primary,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             'حركة مالية: ${subscriber.fullName}',
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                            style: const TextStyle(
+                                fontSize: 16, fontWeight: FontWeight.bold),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -482,7 +546,6 @@ class AppDialogs {
                       ],
                     ),
                     const SizedBox(height: 12),
-
                     SegmentedButton<bool>(
                       segments: const [
                         ButtonSegment(
@@ -505,7 +568,6 @@ class AppDialogs {
                       },
                     ),
                     const SizedBox(height: 14),
-
                     if (!isPayment) ...[
                       DropdownButtonFormField<SubscriptionPlan?>(
                         initialValue: selectedPlan,
@@ -521,7 +583,8 @@ class AppDialogs {
                           ...plans.map((p) {
                             return DropdownMenuItem<SubscriptionPlan?>(
                               value: p,
-                              child: Text('${p.name} (كلفة: ${p.costPrice.toStringAsFixed(0)} د.ع)'),
+                              child: Text(
+                                  '${p.name} (كلفة: ${p.costPrice.toStringAsFixed(0)} د.ع)'),
                             );
                           }),
                         ],
@@ -543,12 +606,12 @@ class AppDialogs {
                             ),
                           ],
                           selected: {paymentMode},
-                          onSelectionChanged: (set) => setState(() => paymentMode = set.first),
+                          onSelectionChanged: (set) =>
+                              setState(() => paymentMode = set.first),
                         ),
                         const SizedBox(height: 12),
                       ],
                     ],
-
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
@@ -566,20 +629,29 @@ class AppDialogs {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   const Text('الدين الحالي',
-                                      style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.textSecondary)),
                                   Text(
                                     '${subscriber.debtAmount.toStringAsFixed(0)} د.ع',
-                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14),
                                   ),
                                 ],
                               ),
-                              const Icon(Icons.arrow_forward, size: 16, color: AppColors.textSecondary),
+                              const Icon(Icons.arrow_forward,
+                                  size: 16, color: AppColors.textSecondary),
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                   Text(
-                                    isCashPlan ? 'يُضاف لصندوق النقد' : 'الدين بعد الحركة',
-                                    style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                    isCashPlan
+                                        ? 'يُضاف لصندوق النقد'
+                                        : 'الدين بعد الحركة',
+                                    style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.textSecondary),
                                   ),
                                   Text(
                                     isCashPlan
@@ -604,14 +676,18 @@ class AppDialogs {
                               children: [
                                 Text(
                                   'كلفة الشركة: ${selectedPlan!.costPrice.toStringAsFixed(0)} د.ع',
-                                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.textSecondary),
                                 ),
                                 Text(
                                   'صافي الربح: ${expectedProfit.toStringAsFixed(0)} د.ع',
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
-                                    color: expectedProfit >= 0 ? AppColors.paidGreen : AppColors.debtRed,
+                                    color: expectedProfit >= 0
+                                        ? AppColors.paidGreen
+                                        : AppColors.debtRed,
                                   ),
                                 ),
                               ],
@@ -621,10 +697,10 @@ class AppDialogs {
                       ),
                     ),
                     const SizedBox(height: 14),
-
                     TextFormField(
                       controller: amountController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
                       decoration: InputDecoration(
                         labelText: isPayment
                             ? 'مبلغ التسديد الواصل (د.ع) *'
@@ -633,19 +709,22 @@ class AppDialogs {
                                 : 'مبلغ الدين الجديد (د.ع) *'),
                         hintText: 'مثال: 35000',
                         prefixIcon: Icon(
-                          (isPayment || isCashPlan) ? Icons.south_west : Icons.north_east,
+                          (isPayment || isCashPlan)
+                              ? Icons.south_west
+                              : Icons.north_east,
                         ),
                       ),
                       validator: (v) {
-                        if (v == null || v.trim().isEmpty) return 'يرجى إدخال المبلغ';
+                        if (v == null || v.trim().isEmpty)
+                          return 'يرجى إدخال المبلغ';
                         final val = double.tryParse(v);
-                        if (val == null || val <= 0) return 'أدخل مبلغاً صالحاً أكبر من 0';
+                        if (val == null || val <= 0)
+                          return 'أدخل مبلغاً صالحاً أكبر من 0';
                         return null;
                       },
                       onChanged: (_) => setState(() {}),
                     ),
                     const SizedBox(height: 12),
-
                     TextFormField(
                       controller: notesController,
                       maxLines: 2,
@@ -656,7 +735,6 @@ class AppDialogs {
                       ),
                     ),
                     const SizedBox(height: 20),
-
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: (isPayment || isCashPlan)
@@ -669,47 +747,60 @@ class AppDialogs {
                               if (!formKey.currentState!.validate()) return;
                               setState(() => isLoading = true);
                               try {
-                                final changeAmount = double.parse(amountController.text);
+                                final changeAmount =
+                                    double.parse(amountController.text);
                                 String txType;
                                 double newDebt;
 
                                 if (isPayment) {
                                   txType = 'payment';
-                                  newDebt = (subscriber.debtAmount - changeAmount)
-                                      .clamp(0.0, double.infinity);
-                                } else if (selectedPlan != null && paymentMode == 'cash') {
+                                  newDebt =
+                                      (subscriber.debtAmount - changeAmount)
+                                          .clamp(0.0, double.infinity);
+                                } else if (selectedPlan != null &&
+                                    paymentMode == 'cash') {
                                   txType = 'cash_subscription';
                                   newDebt = subscriber.debtAmount;
                                 } else {
                                   txType = 'debt_addition';
-                                  newDebt = subscriber.debtAmount + changeAmount;
+                                  newDebt =
+                                      subscriber.debtAmount + changeAmount;
                                 }
 
-                                String? finalNotes = notesController.text.trim();
-                                if (!isPayment && selectedPlan != null && finalNotes.isEmpty) {
+                                String? finalNotes =
+                                    notesController.text.trim();
+                                if (!isPayment &&
+                                    selectedPlan != null &&
+                                    finalNotes.isEmpty) {
                                   finalNotes = paymentMode == 'cash'
                                       ? 'تفعيل اشتراك (${selectedPlan!.name}) - نقداً'
                                       : 'تفعيل اشتراك (${selectedPlan!.name}) - آجل';
                                 }
 
-                                await ref.read(appServiceProvider).updateSubscriberDebt(
+                                await ref
+                                    .read(appServiceProvider)
+                                    .updateSubscriberDebt(
                                       subscriberId: subscriber.id,
                                       newDebtAmount: newDebt,
                                       transactionType: txType,
                                       changeAmount: changeAmount,
                                       notes: finalNotes,
                                       plan: !isPayment ? selectedPlan : null,
-                                      sellingPrice: (!isPayment && selectedPlan != null)
-                                          ? changeAmount
-                                          : null,
+                                      sellingPrice:
+                                          (!isPayment && selectedPlan != null)
+                                              ? changeAmount
+                                              : null,
                                       paymentMode:
-                                          (!isPayment && selectedPlan != null) ? paymentMode : null,
+                                          (!isPayment && selectedPlan != null)
+                                              ? paymentMode
+                                              : null,
                                     );
 
                                 ref.invalidate(unpaidSubscribersProvider);
                                 ref.invalidate(financialSummaryProvider);
                                 ref.invalidate(subscribersByTowerProvider);
-                                ref.invalidate(subscriberTransactionsProvider(subscriber.id));
+                                ref.invalidate(subscriberTransactionsProvider(
+                                    subscriber.id));
                                 ref.invalidate(profitTransactionsProvider);
 
                                 if (ctx.mounted) Navigator.pop(ctx);
@@ -723,18 +814,22 @@ class AppDialogs {
                                   );
                                 }
                               } finally {
-                                if (ctx.mounted) setState(() => isLoading = false);
+                                if (ctx.mounted)
+                                  setState(() => isLoading = false);
                               }
                             },
                       child: isLoading
                           ? const SizedBox(
                               height: 20,
                               width: 20,
-                              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                  color: Colors.white, strokeWidth: 2),
                             )
                           : Text(isPayment
                               ? 'تأكيد التسديد'
-                              : (isCashPlan ? 'تفعيل نقداً وإضافة للصندوق' : 'تأكيد وإضافة للدين')),
+                              : (isCashPlan
+                                  ? 'تفعيل نقداً وإضافة للصندوق'
+                                  : 'تأكيد وإضافة للدين')),
                     ),
                   ],
                 ),
@@ -747,7 +842,8 @@ class AppDialogs {
   }
 
   /// 4. رسالة تأكيد حذف البرج
-  static Future<void> showDeleteTowerConfirm(BuildContext context, WidgetRef ref, Tower tower) async {
+  static Future<void> showDeleteTowerConfirm(
+      BuildContext context, WidgetRef ref, Tower tower) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -762,7 +858,9 @@ class AppDialogs {
           'هل أنت متأكد من رغبتك في حذف البرج "${tower.name}"؟\nتنبيه: سيتم حذف كافة المشتركين والديون التابعة له نهائياً!',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('إلغاء')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.debtRed),
             onPressed: () => Navigator.pop(ctx, true),
@@ -784,7 +882,8 @@ class AppDialogs {
   }
 
   /// 5. رسالة تأكيد حذف المشترك
-  static Future<void> showDeleteSubscriberConfirm(BuildContext context, WidgetRef ref, Subscriber sub) async {
+  static Future<void> showDeleteSubscriberConfirm(
+      BuildContext context, WidgetRef ref, Subscriber sub) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -795,9 +894,12 @@ class AppDialogs {
             Text('حذف المشترك'),
           ],
         ),
-        content: Text('هل أنت متأكد من رغبتك في حذف المشترك "${sub.fullName}" وسجل ديونه وحركاته؟'),
+        content: Text(
+            'هل أنت متأكد من رغبتك في حذف المشترك "${sub.fullName}" وسجل ديونه وحركاته؟'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('إلغاء')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.debtRed),
             onPressed: () => Navigator.pop(ctx, true),

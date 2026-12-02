@@ -82,7 +82,8 @@ class AppService {
     return UserProfile.fromJson(data);
   }
 
-  Future<void> updateProfile({required String fullName, required String phone}) async {
+  Future<void> updateProfile(
+      {required String fullName, required String phone}) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('المستخدم غير مسجل الدخول');
 
@@ -130,7 +131,8 @@ class AppService {
     return (data as List).map((e) => SubscriptionPlan.fromJson(e)).toList();
   }
 
-  Future<void> addSubscriptionPlans(List<Map<String, dynamic>> validPlans) async {
+  Future<void> addSubscriptionPlans(
+      List<Map<String, dynamic>> validPlans) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('المستخدم غير مسجل الدخول');
     if (validPlans.isEmpty) return;
@@ -203,6 +205,8 @@ class AppService {
     required String towerId,
     required String fullName,
     required String phone,
+    String? ipAddress,
+    String? macAddress,
     required double initialDebt,
     SubscriptionPlan? plan,
     double? sellingPrice,
@@ -221,11 +225,13 @@ class AppService {
 
     if ((existingList as List).isNotEmpty) {
       final existing = existingList.first;
-      final towerName = existing['towers'] != null ? existing['towers']['name'] : '';
+      final towerName =
+          existing['towers'] != null ? existing['towers']['name'] : '';
       final towerInfo = (towerName != null && towerName.toString().isNotEmpty)
           ? ' - برج: $towerName'
           : '';
-      throw Exception('هذا المشترك موجود بالفعل (${existing['full_name']}$towerInfo)');
+      throw Exception(
+          'هذا المشترك موجود بالفعل (${existing['full_name']}$towerInfo)');
     }
 
     double finalDebt = initialDebt;
@@ -239,7 +245,7 @@ class AppService {
       }
     }
 
-    final insertedSub = await _client.from(AppTables.subscribers).insert({
+    final subscriberRow = <String, dynamic>{
       'user_id': userId,
       'tower_id': towerId,
       'full_name': fullName.trim(),
@@ -247,7 +253,35 @@ class AppService {
       'debt_amount': finalDebt,
       'paid_amount': finalPaid,
       'last_debt_updated_at': DateTime.now().toUtc().toIso8601String(),
-    }).select().single();
+    };
+    if (ipAddress?.trim().isNotEmpty == true) {
+      subscriberRow['ip_address'] = ipAddress!.trim();
+    }
+    if (macAddress?.trim().isNotEmpty == true) {
+      subscriberRow['mac_address'] = macAddress!.trim().toUpperCase();
+    }
+
+    Map<String, dynamic> insertedSub;
+    try {
+      insertedSub = await _client
+          .from(AppTables.subscribers)
+          .insert(subscriberRow)
+          .select()
+          .single();
+    } catch (error) {
+      final missingNetworkColumn = error.toString().contains('ip_address') ||
+          error.toString().contains('mac_address');
+      if (!missingNetworkColumn) {
+        rethrow;
+      }
+      subscriberRow.remove('ip_address');
+      subscriberRow.remove('mac_address');
+      insertedSub = await _client
+          .from(AppTables.subscribers)
+          .insert(subscriberRow)
+          .select()
+          .single();
+    }
 
     final subId = insertedSub['id'] as String;
 
@@ -292,7 +326,8 @@ class AppService {
     String? searchQuery,
     int? limit,
   }) async {
-    PostgrestFilterBuilder filter = _client.from(AppTables.subscribers).select('*, towers(name)');
+    PostgrestFilterBuilder filter =
+        _client.from(AppTables.subscribers).select('*, towers(name)');
 
     if (towerId != null && towerId.isNotEmpty) {
       filter = filter.eq('tower_id', towerId);
@@ -345,7 +380,8 @@ class AppService {
       'last_debt_updated_at': DateTime.now().toUtc().toIso8601String(),
     };
 
-    if ((transactionType == 'payment' || transactionType == 'cash_subscription') &&
+    if ((transactionType == 'payment' ||
+            transactionType == 'cash_subscription') &&
         changeAmount > 0) {
       final current = await _client
           .from(AppTables.subscribers)
@@ -356,7 +392,10 @@ class AppService {
       updateData['paid_amount'] = currentPaid + changeAmount;
     }
 
-    await _client.from(AppTables.subscribers).update(updateData).eq('id', subscriberId);
+    await _client
+        .from(AppTables.subscribers)
+        .update(updateData)
+        .eq('id', subscriberId);
 
     final txData = <String, dynamic>{
       'user_id': userId,
@@ -403,7 +442,8 @@ class AppService {
         final summary = await getFinancialSummary();
         final availableCash = summary['totalPaid'] ?? 0.0;
         if (availableCash + delta < 0) {
-          throw Exception('لا يمكن تقليل هذا التسديد لأن النقد المتوفر في الصندوق قد صُرف جزء منه');
+          throw Exception(
+              'لا يمكن تقليل هذا التسديد لأن النقد المتوفر في الصندوق قد صُرف جزء منه');
         }
       }
       newSubPaid = (currentPaid + delta).clamp(0.0, double.infinity);
@@ -414,7 +454,8 @@ class AppService {
         final summary = await getFinancialSummary();
         final availableCash = summary['totalPaid'] ?? 0.0;
         if (availableCash + delta < 0) {
-          throw Exception('لا يمكن تقليل مبلغ الاشتراك لأن النقد المتوفر في الصندوق قد صُرف جزء منه');
+          throw Exception(
+              'لا يمكن تقليل مبلغ الاشتراك لأن النقد المتوفر في الصندوق قد صُرف جزء منه');
         }
       }
       newSubPaid = (currentPaid + delta).clamp(0.0, double.infinity);
@@ -432,8 +473,11 @@ class AppService {
 
     final txUpdate = <String, dynamic>{
       'amount': newAmount,
-      'remaining_debt': (oldTx.remainingDebt + debtShift).clamp(0.0, double.infinity),
-      'notes': (newNotes == null || newNotes.trim().isEmpty) ? null : newNotes.trim(),
+      'remaining_debt':
+          (oldTx.remainingDebt + debtShift).clamp(0.0, double.infinity),
+      'notes': (newNotes == null || newNotes.trim().isEmpty)
+          ? null
+          : newNotes.trim(),
     };
 
     if (oldTx.planName != null && oldTx.costPrice != null) {
@@ -441,7 +485,10 @@ class AppService {
       txUpdate['profit'] = newAmount - oldTx.costPrice!;
     }
 
-    await _client.from('subscriber_transactions').update(txUpdate).eq('id', oldTx.id);
+    await _client
+        .from('subscriber_transactions')
+        .update(txUpdate)
+        .eq('id', oldTx.id);
 
     if (debtShift != 0) {
       final newerTx = await _client
@@ -459,14 +506,17 @@ class AppService {
     }
   }
 
-  Future<List<SubscriberTransaction>> getSubscriberTransactions(String subscriberId) async {
+  Future<List<SubscriberTransaction>> getSubscriberTransactions(
+      String subscriberId) async {
     final data = await _client
         .from('subscriber_transactions')
         .select()
         .eq('subscriber_id', subscriberId)
         .order('created_at', ascending: false);
 
-    return (data as List).map((e) => SubscriberTransaction.fromJson(e)).toList();
+    return (data as List)
+        .map((e) => SubscriberTransaction.fromJson(e))
+        .toList();
   }
 
   Future<List<SubscriberTransaction>> getProfitTransactions() async {
@@ -476,7 +526,9 @@ class AppService {
         .not('profit', 'is', null)
         .order('created_at', ascending: false);
 
-    return (data as List).map((e) => SubscriberTransaction.fromJson(e)).toList();
+    return (data as List)
+        .map((e) => SubscriberTransaction.fromJson(e))
+        .toList();
   }
 
   /// حساب إحصائية عدد المشتركين لكل نوع باقة اشتراك في فترة محددة
@@ -497,11 +549,13 @@ class AppService {
       final localDate = tx.createdAt.toLocal();
 
       if (fromDate != null) {
-        final start = DateTime(fromDate.year, fromDate.month, fromDate.day, 0, 0, 0);
+        final start =
+            DateTime(fromDate.year, fromDate.month, fromDate.day, 0, 0, 0);
         if (localDate.isBefore(start)) continue;
       }
       if (toDate != null) {
-        final end = DateTime(toDate.year, toDate.month, toDate.day, 23, 59, 59, 999);
+        final end =
+            DateTime(toDate.year, toDate.month, toDate.day, 23, 59, 59, 999);
         if (localDate.isAfter(end)) continue;
       }
 
@@ -530,7 +584,8 @@ class AppService {
   Future<void> addCashBoxPayment({
     required String title,
     required double amount,
-    String category = 'expense', // 'expense' مصاريف تشغيلية | 'payment' تسديد عادي
+    String category =
+        'expense', // 'expense' مصاريف تشغيلية | 'payment' تسديد عادي
     String? notes,
   }) async {
     final userId = _client.auth.currentUser?.id;
@@ -578,7 +633,9 @@ class AppService {
       'title': newTitle.trim(),
       'amount': newAmount,
       'category': newCategory ?? oldTx.category,
-      'notes': (newNotes == null || newNotes.trim().isEmpty) ? null : newNotes.trim(),
+      'notes': (newNotes == null || newNotes.trim().isEmpty)
+          ? null
+          : newNotes.trim(),
     }).eq('id', oldTx.id);
   }
 
@@ -597,9 +654,8 @@ class AppService {
       totalCollected += (row['paid_amount'] as num?)?.toDouble() ?? 0;
     }
 
-    final cashBoxData = await _client
-        .from('cash_box_transactions')
-        .select('amount, category');
+    final cashBoxData =
+        await _client.from('cash_box_transactions').select('amount, category');
 
     double totalDisbursed = 0;
     double totalExpenses = 0;
@@ -625,8 +681,10 @@ class AppService {
       totalProfitsAll += (row['profit'] as num?)?.toDouble() ?? 0;
     }
 
-    final netCashInBox = (totalCollected - totalDisbursed).clamp(0.0, double.infinity);
-    final netRealProfit = totalProfitsAll - totalExpenses; // الأرباح الكلية ناقص المصاريف
+    final netCashInBox =
+        (totalCollected - totalDisbursed).clamp(0.0, double.infinity);
+    final netRealProfit =
+        totalProfitsAll - totalExpenses; // الأرباح الكلية ناقص المصاريف
 
     return {
       'totalDebt': totalDebt,
@@ -648,7 +706,8 @@ class AppService {
     CellValue value,
     CellStyle style,
   ) {
-    final cell = sheet.cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: row));
+    final cell =
+        sheet.cell(CellIndex.indexByColumnRow(columnIndex: col, rowIndex: row));
     cell.value = value;
     cell.cellStyle = style;
   }
@@ -693,8 +752,11 @@ class AppService {
       CellStyle(
         bold: bold,
         fontSize: 11,
-        fontColorHex: fontHex != null ? ExcelColor.fromHexString(fontHex) : ExcelColor.black,
-        backgroundColorHex: bgHex != null ? ExcelColor.fromHexString(bgHex) : ExcelColor.none,
+        fontColorHex: fontHex != null
+            ? ExcelColor.fromHexString(fontHex)
+            : ExcelColor.black,
+        backgroundColorHex:
+            bgHex != null ? ExcelColor.fromHexString(bgHex) : ExcelColor.none,
         horizontalAlign: align,
         verticalAlign: VerticalAlign.Center,
         topBorder: _thinBorder,
@@ -718,10 +780,14 @@ class AppService {
     sheet.setColumnWidth(startCol + 4, 24);
 
     _styleCell(sheet, startCol, 0, TextCellValue('النوع'), cashHeaderStyle);
-    _styleCell(sheet, startCol + 1, 0, TextCellValue('البيان / الوصف'), cashHeaderStyle);
-    _styleCell(sheet, startCol + 2, 0, TextCellValue('المبلغ (د.ع)'), cashHeaderStyle);
-    _styleCell(sheet, startCol + 3, 0, TextCellValue('الملاحظات'), cashHeaderStyle);
-    _styleCell(sheet, startCol + 4, 0, TextCellValue('التاريخ والوقت'), cashHeaderStyle);
+    _styleCell(sheet, startCol + 1, 0, TextCellValue('البيان / الوصف'),
+        cashHeaderStyle);
+    _styleCell(
+        sheet, startCol + 2, 0, TextCellValue('المبلغ (د.ع)'), cashHeaderStyle);
+    _styleCell(
+        sheet, startCol + 3, 0, TextCellValue('الملاحظات'), cashHeaderStyle);
+    _styleCell(sheet, startCol + 4, 0, TextCellValue('التاريخ والوقت'),
+        cashHeaderStyle);
 
     int row = 1;
     for (var cb in cashBoxList) {
@@ -729,41 +795,92 @@ class AppService {
       final typeLabel = cb.isExpense ? 'مصاريف / رواتب' : 'تسديد عادي';
       final typeColor = cb.isExpense ? '#FFDC2626' : '#FF1E3A8A';
 
-      _styleCell(sheet, startCol, row, TextCellValue(typeLabel),
-          _bodyStyle(bgHex: bg, fontHex: typeColor, bold: true, align: HorizontalAlign.Center));
-      _styleCell(sheet, startCol + 1, row, TextCellValue(cb.title), _bodyStyle(bgHex: bg, bold: true));
-      _styleCell(sheet, startCol + 2, row, DoubleCellValue(cb.amount),
-          _bodyStyle(bgHex: bg, fontHex: '#FFDC2626', bold: true, align: HorizontalAlign.Center));
+      _styleCell(
+          sheet,
+          startCol,
+          row,
+          TextCellValue(typeLabel),
+          _bodyStyle(
+              bgHex: bg,
+              fontHex: typeColor,
+              bold: true,
+              align: HorizontalAlign.Center));
+      _styleCell(sheet, startCol + 1, row, TextCellValue(cb.title),
+          _bodyStyle(bgHex: bg, bold: true));
+      _styleCell(
+          sheet,
+          startCol + 2,
+          row,
+          DoubleCellValue(cb.amount),
+          _bodyStyle(
+              bgHex: bg,
+              fontHex: '#FFDC2626',
+              bold: true,
+              align: HorizontalAlign.Center));
       _styleCell(sheet, startCol + 3, row, TextCellValue(cb.notes ?? '-'),
           _bodyStyle(bgHex: bg, fontHex: '#FF475569'));
-      _styleCell(sheet, startCol + 4, row, TextCellValue(dateFmt.format(cb.createdAt.toLocal())),
+      _styleCell(
+          sheet,
+          startCol + 4,
+          row,
+          TextCellValue(dateFmt.format(cb.createdAt.toLocal())),
           _bodyStyle(bgHex: bg, align: HorizontalAlign.Center));
       row++;
     }
 
     row++;
     final summaryLabelStyle = _bodyStyle(bgHex: '#FFF1F5F9', bold: true);
-    _styleCell(sheet, startCol, row, TextCellValue('الواصل من المشتركين'), summaryLabelStyle);
+    _styleCell(sheet, startCol, row, TextCellValue('الواصل من المشتركين'),
+        summaryLabelStyle);
     _styleCell(sheet, startCol + 1, row, TextCellValue(''), summaryLabelStyle);
-    _styleCell(sheet, startCol + 2, row, DoubleCellValue(summary['totalCollected'] ?? 0),
-        _bodyStyle(bgHex: '#FFF1F5F9', fontHex: '#FF16A34A', bold: true, align: HorizontalAlign.Center));
+    _styleCell(
+        sheet,
+        startCol + 2,
+        row,
+        DoubleCellValue(summary['totalCollected'] ?? 0),
+        _bodyStyle(
+            bgHex: '#FFF1F5F9',
+            fontHex: '#FF16A34A',
+            bold: true,
+            align: HorizontalAlign.Center));
     row++;
 
-    _styleCell(sheet, startCol, row, TextCellValue('المصاريف التشغيلية (رواتب وغيرها)'), summaryLabelStyle);
+    _styleCell(sheet, startCol, row,
+        TextCellValue('المصاريف التشغيلية (رواتب وغيرها)'), summaryLabelStyle);
     _styleCell(sheet, startCol + 1, row, TextCellValue(''), summaryLabelStyle);
-    _styleCell(sheet, startCol + 2, row, DoubleCellValue(summary['totalExpenses'] ?? 0),
-        _bodyStyle(bgHex: '#FFF1F5F9', fontHex: '#FFDC2626', bold: true, align: HorizontalAlign.Center));
+    _styleCell(
+        sheet,
+        startCol + 2,
+        row,
+        DoubleCellValue(summary['totalExpenses'] ?? 0),
+        _bodyStyle(
+            bgHex: '#FFF1F5F9',
+            fontHex: '#FFDC2626',
+            bold: true,
+            align: HorizontalAlign.Center));
     row++;
 
-    _styleCell(sheet, startCol, row, TextCellValue('إجمالي كل المنصرف من الصندوق'), summaryLabelStyle);
+    _styleCell(sheet, startCol, row,
+        TextCellValue('إجمالي كل المنصرف من الصندوق'), summaryLabelStyle);
     _styleCell(sheet, startCol + 1, row, TextCellValue(''), summaryLabelStyle);
-    _styleCell(sheet, startCol + 2, row, DoubleCellValue(summary['totalDisbursed'] ?? 0),
-        _bodyStyle(bgHex: '#FFF1F5F9', fontHex: '#FFDC2626', bold: true, align: HorizontalAlign.Center));
+    _styleCell(
+        sheet,
+        startCol + 2,
+        row,
+        DoubleCellValue(summary['totalDisbursed'] ?? 0),
+        _bodyStyle(
+            bgHex: '#FFF1F5F9',
+            fontHex: '#FFDC2626',
+            bold: true,
+            align: HorizontalAlign.Center));
     row++;
 
-    _styleCell(sheet, startCol, row, TextCellValue('الصافي المتبقي بالصندوق'), _headerStyle('#FF16A34A'));
-    _styleCell(sheet, startCol + 1, row, TextCellValue(''), _headerStyle('#FF16A34A'));
-    _styleCell(sheet, startCol + 2, row, DoubleCellValue(summary['totalPaid'] ?? 0), _headerStyle('#FF16A34A'));
+    _styleCell(sheet, startCol, row, TextCellValue('الصافي المتبقي بالصندوق'),
+        _headerStyle('#FF16A34A'));
+    _styleCell(
+        sheet, startCol + 1, row, TextCellValue(''), _headerStyle('#FF16A34A'));
+    _styleCell(sheet, startCol + 2, row,
+        DoubleCellValue(summary['totalPaid'] ?? 0), _headerStyle('#FF16A34A'));
   }
 
   void _writePlanCountsSection(
@@ -771,26 +888,40 @@ class AppService {
     int startCol,
     Map<String, int> planCounts,
   ) {
-    final planHeaderStyle = _headerStyle('#FF6D28D9'); // لون بنفسجي أنيق للتقارير
+    final planHeaderStyle =
+        _headerStyle('#FF6D28D9'); // لون بنفسجي أنيق للتقارير
     sheet.setColumnWidth(startCol, 26);
     sheet.setColumnWidth(startCol + 1, 16);
 
-    _styleCell(sheet, startCol, 0, TextCellValue('نوع الاشتراك (الباقة)'), planHeaderStyle);
-    _styleCell(sheet, startCol + 1, 0, TextCellValue('عدد المشتركين'), planHeaderStyle);
+    _styleCell(sheet, startCol, 0, TextCellValue('نوع الاشتراك (الباقة)'),
+        planHeaderStyle);
+    _styleCell(sheet, startCol + 1, 0, TextCellValue('عدد المشتركين'),
+        planHeaderStyle);
 
     int row = 1;
     int totalUsers = 0;
     for (var entry in planCounts.entries) {
       totalUsers += entry.value;
       final bg = row % 2 == 0 ? '#FFF8FAFC' : null;
-      _styleCell(sheet, startCol, row, TextCellValue(entry.key), _bodyStyle(bgHex: bg, bold: true));
-      _styleCell(sheet, startCol + 1, row, IntCellValue(entry.value),
-          _bodyStyle(bgHex: bg, fontHex: '#FF1E3A8A', bold: true, align: HorizontalAlign.Center));
+      _styleCell(sheet, startCol, row, TextCellValue(entry.key),
+          _bodyStyle(bgHex: bg, bold: true));
+      _styleCell(
+          sheet,
+          startCol + 1,
+          row,
+          IntCellValue(entry.value),
+          _bodyStyle(
+              bgHex: bg,
+              fontHex: '#FF1E3A8A',
+              bold: true,
+              align: HorizontalAlign.Center));
       row++;
     }
 
-    _styleCell(sheet, startCol, row, TextCellValue('إجمالي كافة المشتركين'), _headerStyle('#FF1E3A8A'));
-    _styleCell(sheet, startCol + 1, row, IntCellValue(totalUsers), _headerStyle('#FF1E3A8A'));
+    _styleCell(sheet, startCol, row, TextCellValue('إجمالي كافة المشتركين'),
+        _headerStyle('#FF1E3A8A'));
+    _styleCell(sheet, startCol + 1, row, IntCellValue(totalUsers),
+        _headerStyle('#FF1E3A8A'));
   }
 
   Future<void> exportDebtsAndCashBoxReport() async {
@@ -818,11 +949,14 @@ class AppService {
     sheet.setColumnWidth(11, 4); // عمود فاصل ثانٍ
 
     final mainHeaderStyle = _headerStyle('#FF1E3A8A');
-    _styleCell(sheet, 0, 0, TextCellValue('البرج / اسم المشترك'), mainHeaderStyle);
+    _styleCell(
+        sheet, 0, 0, TextCellValue('البرج / اسم المشترك'), mainHeaderStyle);
     _styleCell(sheet, 1, 0, TextCellValue('رقم الهاتف'), mainHeaderStyle);
     _styleCell(sheet, 2, 0, TextCellValue('اسم الاشتراك'), mainHeaderStyle);
-    _styleCell(sheet, 3, 0, TextCellValue('الدين المتبقي (د.ع)'), mainHeaderStyle);
-    _styleCell(sheet, 4, 0, TextCellValue('أرباح المشترك (د.ع)'), mainHeaderStyle);
+    _styleCell(
+        sheet, 3, 0, TextCellValue('الدين المتبقي (د.ع)'), mainHeaderStyle);
+    _styleCell(
+        sheet, 4, 0, TextCellValue('أرباح المشترك (د.ع)'), mainHeaderStyle);
 
     int leftRow = 1;
     double grandTotalDebt = 0;
@@ -837,7 +971,9 @@ class AppService {
           sheet,
           c,
           leftRow,
-          TextCellValue(c == 0 ? '📡 برج: ${tower.name}' : (c == 1 ? (tower.location ?? '') : '')),
+          TextCellValue(c == 0
+              ? '📡 برج: ${tower.name}'
+              : (c == 1 ? (tower.location ?? '') : '')),
           _towerStyle,
         );
       }
@@ -845,44 +981,88 @@ class AppService {
 
       for (var sub in towerSubs) {
         grandTotalDebt += sub.debtAmount;
-        final subProfits = profitTx.where((t) => t.subscriberId == sub.id).toList();
-        final latestPlanName = subProfits.isNotEmpty ? (subProfits.first.planName ?? '-') : '-';
-        final subTotalProfit = subProfits.fold<double>(0.0, (sum, item) => sum + (item.profit ?? 0));
+        final subProfits =
+            profitTx.where((t) => t.subscriberId == sub.id).toList();
+        final latestPlanName =
+            subProfits.isNotEmpty ? (subProfits.first.planName ?? '-') : '-';
+        final subTotalProfit = subProfits.fold<double>(
+            0.0, (sum, item) => sum + (item.profit ?? 0));
 
-        _styleCell(sheet, 0, leftRow, TextCellValue('   • ${sub.fullName}'), _bodyStyle());
+        _styleCell(sheet, 0, leftRow, TextCellValue('   • ${sub.fullName}'),
+            _bodyStyle());
         _styleCell(sheet, 1, leftRow, TextCellValue(sub.phone),
             _bodyStyle(align: HorizontalAlign.Center));
         _styleCell(sheet, 2, leftRow, TextCellValue(latestPlanName),
             _bodyStyle(fontHex: '#FF1E3A8A', align: HorizontalAlign.Center));
-        _styleCell(sheet, 3, leftRow, DoubleCellValue(sub.debtAmount),
-            _bodyStyle(fontHex: '#FFDC2626', bold: true, align: HorizontalAlign.Center));
-        _styleCell(sheet, 4, leftRow, DoubleCellValue(subTotalProfit),
-            _bodyStyle(fontHex: '#FF16A34A', bold: true, align: HorizontalAlign.Center));
+        _styleCell(
+            sheet,
+            3,
+            leftRow,
+            DoubleCellValue(sub.debtAmount),
+            _bodyStyle(
+                fontHex: '#FFDC2626',
+                bold: true,
+                align: HorizontalAlign.Center));
+        _styleCell(
+            sheet,
+            4,
+            leftRow,
+            DoubleCellValue(subTotalProfit),
+            _bodyStyle(
+                fontHex: '#FF16A34A',
+                bold: true,
+                align: HorizontalAlign.Center));
         leftRow++;
       }
       leftRow++;
     }
 
-    _styleCell(sheet, 0, leftRow, TextCellValue('إجمالي كافة الديون المستحقة'), _headerStyle('#FFDC2626'));
+    _styleCell(sheet, 0, leftRow, TextCellValue('إجمالي كافة الديون المستحقة'),
+        _headerStyle('#FFDC2626'));
     _styleCell(sheet, 1, leftRow, TextCellValue(''), _headerStyle('#FFDC2626'));
     _styleCell(sheet, 2, leftRow, TextCellValue(''), _headerStyle('#FFDC2626'));
-    _styleCell(sheet, 3, leftRow, DoubleCellValue(grandTotalDebt), _headerStyle('#FFDC2626'));
+    _styleCell(sheet, 3, leftRow, DoubleCellValue(grandTotalDebt),
+        _headerStyle('#FFDC2626'));
     _styleCell(sheet, 4, leftRow, TextCellValue(''), _headerStyle('#FFDC2626'));
     leftRow += 2;
 
     final profitSummaryLabel = _bodyStyle(bgHex: '#FFF1F5F9', bold: true);
-    _styleCell(sheet, 0, leftRow, TextCellValue('إجمالي أرباح الاشتراكات الكلية'), profitSummaryLabel);
-    _styleCell(sheet, 1, leftRow, DoubleCellValue(summary['totalProfitsAll'] ?? 0),
-        _bodyStyle(bgHex: '#FFF1F5F9', fontHex: '#FF16A34A', bold: true, align: HorizontalAlign.Center));
+    _styleCell(sheet, 0, leftRow,
+        TextCellValue('إجمالي أرباح الاشتراكات الكلية'), profitSummaryLabel);
+    _styleCell(
+        sheet,
+        1,
+        leftRow,
+        DoubleCellValue(summary['totalProfitsAll'] ?? 0),
+        _bodyStyle(
+            bgHex: '#FFF1F5F9',
+            fontHex: '#FF16A34A',
+            bold: true,
+            align: HorizontalAlign.Center));
     leftRow++;
 
-    _styleCell(sheet, 0, leftRow, TextCellValue('المصاريف التشغيلية والرواتب (-)'), profitSummaryLabel);
-    _styleCell(sheet, 1, leftRow, DoubleCellValue(summary['totalExpenses'] ?? 0),
-        _bodyStyle(bgHex: '#FFF1F5F9', fontHex: '#FFDC2626', bold: true, align: HorizontalAlign.Center));
+    _styleCell(sheet, 0, leftRow,
+        TextCellValue('المصاريف التشغيلية والرواتب (-)'), profitSummaryLabel);
+    _styleCell(
+        sheet,
+        1,
+        leftRow,
+        DoubleCellValue(summary['totalExpenses'] ?? 0),
+        _bodyStyle(
+            bgHex: '#FFF1F5F9',
+            fontHex: '#FFDC2626',
+            bold: true,
+            align: HorizontalAlign.Center));
     leftRow++;
 
-    _styleCell(sheet, 0, leftRow, TextCellValue('صافي الربح النهائي الصافي'), _headerStyle('#FF1E3A8A'));
-    _styleCell(sheet, 1, leftRow, DoubleCellValue(summary['netRealProfit'] ?? 0), _headerStyle('#FF1E3A8A'));
+    _styleCell(sheet, 0, leftRow, TextCellValue('صافي الربح النهائي الصافي'),
+        _headerStyle('#FF1E3A8A'));
+    _styleCell(
+        sheet,
+        1,
+        leftRow,
+        DoubleCellValue(summary['netRealProfit'] ?? 0),
+        _headerStyle('#FF1E3A8A'));
 
     // كتابة جدول صندوق النقد
     _writeCashBoxSection(sheet, 6, cashBoxList, summary, dateFmt);
@@ -894,7 +1074,8 @@ class AppService {
     if (fileBytes != null) {
       final now = DateTime.now();
       await FileSaver.instance.saveFile(
-        name: 'تقرير_الديون_والأرباح_والصندوق_${now.year}_${now.month}_${now.day}',
+        name:
+            'تقرير_الديون_والأرباح_والصندوق_${now.year}_${now.month}_${now.day}',
         bytes: Uint8List.fromList(fileBytes),
         ext: 'xlsx',
         mimeType: MimeType.microsoftExcel,
@@ -909,7 +1090,8 @@ class AppService {
         .from('subscriber_transactions')
         .select()
         .order('created_at', ascending: false);
-    final allTx = (rawTx as List).map((e) => SubscriberTransaction.fromJson(e)).toList();
+    final allTx =
+        (rawTx as List).map((e) => SubscriberTransaction.fromJson(e)).toList();
     final cashBoxList = await getCashBoxTransactions();
     final summary = await getFinancialSummary();
     final planCounts = await getPlanSubscriberCounts();
@@ -934,11 +1116,15 @@ class AppService {
     sheet.setColumnWidth(14, 4); // فاصل
 
     final mainHeaderStyle = _headerStyle('#FF1E3A8A');
-    _styleCell(sheet, 0, 0, TextCellValue('البرج / المشترك / الحركة'), mainHeaderStyle);
-    _styleCell(sheet, 1, 0, TextCellValue('الهاتف / نوع الحركة'), mainHeaderStyle);
+    _styleCell(sheet, 0, 0, TextCellValue('البرج / المشترك / الحركة'),
+        mainHeaderStyle);
+    _styleCell(
+        sheet, 1, 0, TextCellValue('الهاتف / نوع الحركة'), mainHeaderStyle);
     _styleCell(sheet, 2, 0, TextCellValue('اسم الاشتراك'), mainHeaderStyle);
-    _styleCell(sheet, 3, 0, TextCellValue('كلفة الشركة (د.ع)'), mainHeaderStyle);
-    _styleCell(sheet, 4, 0, TextCellValue('المبلغ / البيع والرصيد'), mainHeaderStyle);
+    _styleCell(
+        sheet, 3, 0, TextCellValue('كلفة الشركة (د.ع)'), mainHeaderStyle);
+    _styleCell(
+        sheet, 4, 0, TextCellValue('المبلغ / البيع والرصيد'), mainHeaderStyle);
     _styleCell(sheet, 5, 0, TextCellValue('صافي الربح (د.ع)'), mainHeaderStyle);
     _styleCell(sheet, 6, 0, TextCellValue('الملاحظات'), mainHeaderStyle);
     _styleCell(sheet, 7, 0, TextCellValue('التاريخ والوقت'), mainHeaderStyle);
@@ -962,7 +1148,8 @@ class AppService {
         String cellText = '';
         if (c == 0) cellText = '📡 برج: ${tower.name}';
         if (c == 1) cellText = tower.location ?? '';
-        if (c == 5) cellText = 'ربح البرج: ${towerProfit.toStringAsFixed(0)} د.ع';
+        if (c == 5)
+          cellText = 'ربح البرج: ${towerProfit.toStringAsFixed(0)} د.ع';
         _styleCell(sheet, c, leftRow, TextCellValue(cellText), _towerStyle);
       }
       leftRow++;
@@ -970,25 +1157,50 @@ class AppService {
       for (var sub in towerSubs) {
         grandDebt += sub.debtAmount;
         final subTx = allTx.where((t) => t.subscriberId == sub.id).toList();
-        final subProfitTotal = subTx.fold<double>(0.0, (sum, t) => sum + (t.profit ?? 0));
-        final latestPlan = subTx.where((t) => t.planName != null).firstOrNull?.planName ?? '-';
+        final subProfitTotal =
+            subTx.fold<double>(0.0, (sum, t) => sum + (t.profit ?? 0));
+        final latestPlan =
+            subTx.where((t) => t.planName != null).firstOrNull?.planName ?? '-';
 
         final subRowStyle = _bodyStyle(bgHex: '#FFF1F5F9', bold: true);
-        _styleCell(sheet, 0, leftRow, TextCellValue('👤 مشترك: ${sub.fullName}'), subRowStyle);
-        _styleCell(sheet, 1, leftRow, TextCellValue(sub.phone),
-            _bodyStyle(bgHex: '#FFF1F5F9', bold: true, align: HorizontalAlign.Center));
-        _styleCell(sheet, 2, leftRow, TextCellValue(latestPlan),
-            _bodyStyle(bgHex: '#FFF1F5F9', fontHex: '#FF1E3A8A', bold: true, align: HorizontalAlign.Center));
+        _styleCell(sheet, 0, leftRow,
+            TextCellValue('👤 مشترك: ${sub.fullName}'), subRowStyle);
+        _styleCell(
+            sheet,
+            1,
+            leftRow,
+            TextCellValue(sub.phone),
+            _bodyStyle(
+                bgHex: '#FFF1F5F9', bold: true, align: HorizontalAlign.Center));
+        _styleCell(
+            sheet,
+            2,
+            leftRow,
+            TextCellValue(latestPlan),
+            _bodyStyle(
+                bgHex: '#FFF1F5F9',
+                fontHex: '#FF1E3A8A',
+                bold: true,
+                align: HorizontalAlign.Center));
         _styleCell(sheet, 3, leftRow, TextCellValue('-'),
             _bodyStyle(bgHex: '#FFF1F5F9', align: HorizontalAlign.Center));
         _styleCell(
             sheet,
             4,
             leftRow,
-            TextCellValue('الدين: ${sub.debtAmount.toStringAsFixed(0)} | الواصل: ${sub.paidAmount.toStringAsFixed(0)}'),
+            TextCellValue(
+                'الدين: ${sub.debtAmount.toStringAsFixed(0)} | الواصل: ${sub.paidAmount.toStringAsFixed(0)}'),
             _bodyStyle(bgHex: '#FFF1F5F9', fontHex: '#FF1E3A8A', bold: true));
-        _styleCell(sheet, 5, leftRow, DoubleCellValue(subProfitTotal),
-            _bodyStyle(bgHex: '#FFF1F5F9', fontHex: '#FF16A34A', bold: true, align: HorizontalAlign.Center));
+        _styleCell(
+            sheet,
+            5,
+            leftRow,
+            DoubleCellValue(subProfitTotal),
+            _bodyStyle(
+                bgHex: '#FFF1F5F9',
+                fontHex: '#FF16A34A',
+                bold: true,
+                align: HorizontalAlign.Center));
         _styleCell(sheet, 6, leftRow, TextCellValue(''), subRowStyle);
         _styleCell(sheet, 7, leftRow, TextCellValue(''), subRowStyle);
         leftRow++;
@@ -1002,33 +1214,54 @@ class AppService {
                   : (tx.planName != null ? 'اشتراك آجل' : 'إضافة دين'));
           final colorHex = isPay ? '#FF16A34A' : '#FFDC2626';
 
-          _styleCell(sheet, 0, leftRow, TextCellValue('     ↳ حركة مالية'), _bodyStyle(fontHex: '#FF64748B'));
-          _styleCell(sheet, 1, leftRow, TextCellValue(typeText),
-              _bodyStyle(fontHex: colorHex, bold: true, align: HorizontalAlign.Center));
+          _styleCell(sheet, 0, leftRow, TextCellValue('     ↳ حركة مالية'),
+              _bodyStyle(fontHex: '#FF64748B'));
+          _styleCell(
+              sheet,
+              1,
+              leftRow,
+              TextCellValue(typeText),
+              _bodyStyle(
+                  fontHex: colorHex,
+                  bold: true,
+                  align: HorizontalAlign.Center));
           _styleCell(sheet, 2, leftRow, TextCellValue(tx.planName ?? '-'),
               _bodyStyle(fontHex: '#FF1E3A8A', align: HorizontalAlign.Center));
           _styleCell(
             sheet,
             3,
             leftRow,
-            tx.costPrice != null ? DoubleCellValue(tx.costPrice!) : TextCellValue('-'),
+            tx.costPrice != null
+                ? DoubleCellValue(tx.costPrice!)
+                : TextCellValue('-'),
             _bodyStyle(align: HorizontalAlign.Center),
           );
           _styleCell(
               sheet,
               4,
               leftRow,
-              TextCellValue('${tx.amount.toStringAsFixed(0)} (المتبقي: ${tx.remainingDebt.toStringAsFixed(0)})'),
+              TextCellValue(
+                  '${tx.amount.toStringAsFixed(0)} (المتبقي: ${tx.remainingDebt.toStringAsFixed(0)})'),
               _bodyStyle(fontHex: colorHex, bold: true));
           _styleCell(
             sheet,
             5,
             leftRow,
-            tx.profit != null ? DoubleCellValue(tx.profit!) : TextCellValue('-'),
-            _bodyStyle(fontHex: '#FF16A34A', bold: true, align: HorizontalAlign.Center),
+            tx.profit != null
+                ? DoubleCellValue(tx.profit!)
+                : TextCellValue('-'),
+            _bodyStyle(
+                fontHex: '#FF16A34A',
+                bold: true,
+                align: HorizontalAlign.Center),
           );
-          _styleCell(sheet, 6, leftRow, TextCellValue(tx.notes ?? '-'), _bodyStyle(fontHex: '#FF475569'));
-          _styleCell(sheet, 7, leftRow, TextCellValue(dateFmt.format(tx.createdAt.toLocal())),
+          _styleCell(sheet, 6, leftRow, TextCellValue(tx.notes ?? '-'),
+              _bodyStyle(fontHex: '#FF475569'));
+          _styleCell(
+              sheet,
+              7,
+              leftRow,
+              TextCellValue(dateFmt.format(tx.createdAt.toLocal())),
               _bodyStyle(align: HorizontalAlign.Center));
           leftRow++;
         }
@@ -1038,23 +1271,56 @@ class AppService {
 
     leftRow++;
     final sumStyle = _bodyStyle(bgHex: '#FFF1F5F9', bold: true);
-    _styleCell(sheet, 0, leftRow, TextCellValue('إجمالي كافة الديون المتبقية'), sumStyle);
-    _styleCell(sheet, 1, leftRow, DoubleCellValue(grandDebt),
-        _bodyStyle(bgHex: '#FFF1F5F9', fontHex: '#FFDC2626', bold: true, align: HorizontalAlign.Center));
+    _styleCell(sheet, 0, leftRow, TextCellValue('إجمالي كافة الديون المتبقية'),
+        sumStyle);
+    _styleCell(
+        sheet,
+        1,
+        leftRow,
+        DoubleCellValue(grandDebt),
+        _bodyStyle(
+            bgHex: '#FFF1F5F9',
+            fontHex: '#FFDC2626',
+            bold: true,
+            align: HorizontalAlign.Center));
     leftRow++;
 
-    _styleCell(sheet, 0, leftRow, TextCellValue('إجمالي أرباح الاشتراكات الكلية'), sumStyle);
-    _styleCell(sheet, 1, leftRow, DoubleCellValue(summary['totalProfitsAll'] ?? 0),
-        _bodyStyle(bgHex: '#FFF1F5F9', fontHex: '#FF16A34A', bold: true, align: HorizontalAlign.Center));
+    _styleCell(sheet, 0, leftRow,
+        TextCellValue('إجمالي أرباح الاشتراكات الكلية'), sumStyle);
+    _styleCell(
+        sheet,
+        1,
+        leftRow,
+        DoubleCellValue(summary['totalProfitsAll'] ?? 0),
+        _bodyStyle(
+            bgHex: '#FFF1F5F9',
+            fontHex: '#FF16A34A',
+            bold: true,
+            align: HorizontalAlign.Center));
     leftRow++;
 
-    _styleCell(sheet, 0, leftRow, TextCellValue('المصاريف التشغيلية والرواتب (-)'), sumStyle);
-    _styleCell(sheet, 1, leftRow, DoubleCellValue(summary['totalExpenses'] ?? 0),
-        _bodyStyle(bgHex: '#FFF1F5F9', fontHex: '#FFDC2626', bold: true, align: HorizontalAlign.Center));
+    _styleCell(sheet, 0, leftRow,
+        TextCellValue('المصاريف التشغيلية والرواتب (-)'), sumStyle);
+    _styleCell(
+        sheet,
+        1,
+        leftRow,
+        DoubleCellValue(summary['totalExpenses'] ?? 0),
+        _bodyStyle(
+            bgHex: '#FFF1F5F9',
+            fontHex: '#FFDC2626',
+            bold: true,
+            align: HorizontalAlign.Center));
     leftRow++;
 
-    _styleCell(sheet, 0, leftRow, TextCellValue('صافي الربح النهائي الصافي'), _headerStyle('#FF1E3A8A'));
-    _styleCell(sheet, 1, leftRow, DoubleCellValue(summary['netRealProfit'] ?? 0), _headerStyle('#FF1E3A8A'));
+    _styleCell(sheet, 0, leftRow, TextCellValue('صافي الربح النهائي الصافي'),
+        _headerStyle('#FF1E3A8A'));
+    _styleCell(
+        sheet,
+        1,
+        leftRow,
+        DoubleCellValue(summary['netRealProfit'] ?? 0),
+        _headerStyle('#FF1E3A8A'));
 
     // كتابة جدول صندوق النقد
     _writeCashBoxSection(sheet, 9, cashBoxList, summary, dateFmt);

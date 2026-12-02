@@ -3,21 +3,25 @@ import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../models/app_models.dart';
+import '../../../providers/app_providers.dart';
 import '../data/models/device_metrics.dart';
 import '../data/models/device_model.dart';
 import '../data/services/snmp_service.dart';
 
-class DeviceDetailsScreen extends StatefulWidget {
+class DeviceDetailsScreen extends ConsumerStatefulWidget {
   const DeviceDetailsScreen({super.key, required this.device});
 
   final DeviceModel device;
 
   @override
-  State<DeviceDetailsScreen> createState() => _DeviceDetailsScreenState();
+  ConsumerState<DeviceDetailsScreen> createState() =>
+      _DeviceDetailsScreenState();
 }
 
-class _DeviceDetailsScreenState extends State<DeviceDetailsScreen> {
+class _DeviceDetailsScreenState extends ConsumerState<DeviceDetailsScreen> {
   static const _refreshInterval = Duration(seconds: 3);
 
   late final SnmpService _snmpService;
@@ -26,6 +30,8 @@ class _DeviceDetailsScreenState extends State<DeviceDetailsScreen> {
   DeviceMetrics? _metrics;
   String? _lastError;
   bool _polling = false;
+  int? _previousClientCount;
+  bool _clientCountDropped = false;
 
   @override
   void initState() {
@@ -54,6 +60,14 @@ class _DeviceDetailsScreenState extends State<DeviceDetailsScreen> {
       setState(() {
         _metrics = metrics;
         _lastError = null;
+        final currentClients = metrics.connectedClients;
+        _clientCountDropped = widget.device.role == DeviceRole.sector &&
+            _previousClientCount != null &&
+            currentClients != null &&
+            currentClients < _previousClientCount!;
+        if (currentClients != null) {
+          _previousClientCount = currentClients;
+        }
         if (metrics.downloadMbps != null && metrics.uploadMbps != null) {
           _history.add(
             _TrafficSample(
@@ -83,6 +97,8 @@ class _DeviceDetailsScreenState extends State<DeviceDetailsScreen> {
     final colorScheme = Theme.of(context).colorScheme;
     final metrics = _metrics;
     final isConnected = metrics?.online == true && _lastError == null;
+    final subscribers =
+        ref.watch(allSubscribersProvider).value ?? const <Subscriber>[];
 
     return Scaffold(
       appBar: AppBar(
@@ -139,13 +155,13 @@ class _DeviceDetailsScreenState extends State<DeviceDetailsScreen> {
                       label: metrics == null && _polling
                           ? 'جارٍ الفحص'
                           : isConnected
-                          ? 'متصل'
-                          : 'غير متصل',
+                              ? 'متصل'
+                              : 'غير متصل',
                       color: metrics == null && _polling
                           ? colorScheme.outline
                           : isConnected
-                          ? Colors.green
-                          : colorScheme.error,
+                              ? Colors.green
+                              : colorScheme.error,
                     ),
                   ],
                 ),
@@ -175,6 +191,13 @@ class _DeviceDetailsScreenState extends State<DeviceDetailsScreen> {
                     style: TextStyle(color: colorScheme.onTertiaryContainer),
                   ),
                 ),
+              ),
+            ],
+            if (widget.device.role == DeviceRole.sector) ...[
+              const SizedBox(height: 8),
+              _SectorAlerts(
+                metrics: metrics,
+                clientCountDropped: _clientCountDropped,
               ),
             ],
             if (metrics?.detectedManufacturer != null ||
@@ -329,6 +352,20 @@ class _DeviceDetailsScreenState extends State<DeviceDetailsScreen> {
                 color: Colors.tealAccent,
               ),
             ],
+            if (widget.device.role == DeviceRole.sector) ...[
+              const SizedBox(height: 14),
+              Text(
+                'المشتركون المتصلون بالسيكتور',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              _ConnectedSubscribersCard(
+                subscribers: metrics?.connectedSubscribers ?? const [],
+                aggregateCount: metrics?.connectedClients,
+                lanSpeedMbps: metrics?.lanSpeedMbps,
+                registeredSubscribers: subscribers,
+              ),
+            ],
             if (metrics?.txPacketErrorRatePercent != null ||
                 metrics?.rxPacketErrorRatePercent != null) ...[
               const SizedBox(height: 10),
@@ -474,7 +511,7 @@ class _DeviceDetailsScreenState extends State<DeviceDetailsScreen> {
               metrics == null
                   ? 'بانتظار أول قراءة...'
                   : 'آخر تحديث ${_formatTime(metrics.sampledAt)}'
-                        ' • تحديث تلقائي كل 3 ثوانٍ',
+                      ' • تحديث تلقائي كل 3 ثوانٍ',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall,
             ),
@@ -496,6 +533,206 @@ class _DeviceDetailsScreenState extends State<DeviceDetailsScreen> {
   }
 }
 
+class _SectorAlerts extends StatelessWidget {
+  const _SectorAlerts({
+    required this.metrics,
+    required this.clientCountDropped,
+  });
+
+  final DeviceMetrics? metrics;
+  final bool clientCountDropped;
+
+  @override
+  Widget build(BuildContext context) {
+    final warnings = <String>[];
+    if (metrics?.ccqPercent != null && metrics!.ccqPercent! < 60) {
+      warnings.add(
+        'جودة الرابط CCQ منخفضة (${metrics!.ccqPercent!.toStringAsFixed(1)}%)؛ '
+        'الحد الذكي: أقل من 60%.',
+      );
+    }
+    if (metrics?.signalDbm != null && metrics!.signalDbm! < -60) {
+      warnings.add(
+        'إشارة السيكتور ضعيفة (${metrics!.signalDbm!.toStringAsFixed(1)} dBm)؛ '
+        'الحد الذكي: أقل من -60 dBm.',
+      );
+    }
+    if (clientCountDropped) {
+      warnings.add(
+        'انخفض عدد المشتركين المتصلين إلى '
+        '${metrics?.connectedClients ?? 0}.',
+      );
+    }
+    if (warnings.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final colors = Theme.of(context).colorScheme;
+    return Card(
+      color: colors.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.notifications_active_outlined,
+                color: colors.onErrorContainer),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'تنبيهات السيكتور الذكية',
+                    style: TextStyle(
+                      color: colors.onErrorContainer,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  for (final warning in warnings)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 3),
+                      child: Text(
+                        '• $warning',
+                        style: TextStyle(color: colors.onErrorContainer),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ConnectedSubscribersCard extends StatelessWidget {
+  const _ConnectedSubscribersCard({
+    required this.subscribers,
+    required this.aggregateCount,
+    required this.lanSpeedMbps,
+    required this.registeredSubscribers,
+  });
+
+  final List<ConnectedSubscriber> subscribers;
+  final int? aggregateCount;
+  final double? lanSpeedMbps;
+  final List<Subscriber> registeredSubscribers;
+
+  @override
+  Widget build(BuildContext context) {
+    final countText =
+        aggregateCount?.toString() ?? subscribers.length.toString();
+    if (subscribers.isEmpty) {
+      return Card(
+        child: ListTile(
+          leading: const Icon(Icons.people_outline),
+          title: Text('$countText مشترك متصل'),
+          subtitle: Text(
+            lanSpeedMbps == null
+                ? 'سرعة منفذ البورت غير متاحة'
+                : 'البورت المقروء: ${lanSpeedMbps!.toStringAsFixed(lanSpeedMbps! % 1 == 0 ? 0 : 1)} Mbps',
+          ),
+        ),
+      );
+    }
+
+    return Card(
+      child: Column(
+        children: [
+          ListTile(
+            leading: const Icon(Icons.people_outline),
+            title: Text('$countText مشترك متصل'),
+            subtitle: Text(
+              lanSpeedMbps == null
+                  ? 'سرعة منفذ البورت غير متاحة'
+                  : 'البورت المقروء: ${lanSpeedMbps!.toStringAsFixed(lanSpeedMbps! % 1 == 0 ? 0 : 1)} Mbps',
+            ),
+          ),
+          const Divider(height: 1),
+          for (final subscriber in subscribers)
+            Builder(
+              builder: (context) {
+                final matches = registeredSubscribers.where((item) {
+                  final ipMatches = subscriber.ipAddress != null &&
+                      item.ipAddress != null &&
+                      item.ipAddress!.trim() == subscriber.ipAddress!.trim();
+                  final macMatches = subscriber.macAddress != null &&
+                      item.macAddress != null &&
+                      item.macAddress!
+                              .replaceAll('-', ':')
+                              .toUpperCase()
+                              .trim() ==
+                          subscriber.macAddress!
+                              .replaceAll('-', ':')
+                              .toUpperCase()
+                              .trim();
+                  return ipMatches || macMatches;
+                });
+                final registered = matches.isEmpty ? null : matches.first;
+                final displayName = registered?.fullName ??
+                    subscriber.radioName ??
+                    subscriber.hostName ??
+                    subscriber.ipAddress ??
+                    subscriber.macAddress ??
+                    'تفاصيل غير متاحة';
+                return ListTile(
+                  leading: const Icon(Icons.router_outlined),
+                  title: Text(displayName),
+                  subtitle: Text(
+                    [
+                      if (subscriber.radioName != null &&
+                          registered?.fullName != null)
+                        'المشترك ${registered!.fullName}',
+                      if (subscriber.radioName != null)
+                        'Radio Name ${subscriber.radioName}',
+                      if (subscriber.hostName != null &&
+                          subscriber.ipAddress != null)
+                        'IP ${subscriber.ipAddress}',
+                      if (subscriber.hostName == null &&
+                          subscriber.ipAddress != null)
+                        'IP ${subscriber.ipAddress}',
+                      if (subscriber.macAddress != null)
+                        'MAC ${subscriber.macAddress}',
+                      if (subscriber.signalDbm != null)
+                        'إشارة ${subscriber.signalDbm!.toStringAsFixed(1)} dBm',
+                      if (subscriber.downloadMbps != null)
+                        'Rx ${_formatSubscriberMbps(subscriber.downloadMbps)}',
+                      if (subscriber.uploadMbps != null)
+                        'Tx ${_formatSubscriberMbps(subscriber.uploadMbps)}',
+                    ].join(' • '),
+                  ),
+                  trailing: subscriber.signalDbm == null
+                      ? null
+                      : Container(
+                          width: 13,
+                          height: 13,
+                          decoration: BoxDecoration(
+                            color: subscriber.signalDbm!.abs() < 60
+                                ? Colors.green
+                                : Colors.red,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                  dense: true,
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+String _formatSubscriberMbps(double? value) {
+  if (value == null) {
+    return '—';
+  }
+  return '${value.toStringAsFixed(value < 10 ? 1 : 0)} Mbps';
+}
+
 class _LanStatusCard extends StatelessWidget {
   const _LanStatusCard({required this.metrics});
 
@@ -510,15 +747,15 @@ class _LanStatusCard extends StatelessWidget {
     final color = isDisconnected
         ? Theme.of(context).colorScheme.error
         : isGigabit
-        ? Colors.green
-        : isHundred
-        ? Colors.orange
-        : Theme.of(context).colorScheme.primary;
+            ? Colors.green
+            : isHundred
+                ? Colors.orange
+                : Theme.of(context).colorScheme.primary;
     final speedText = isDisconnected
         ? 'LAN مفصول'
         : speed == null
-        ? 'غير متاح'
-        : '${speed.round()} Mbps';
+            ? 'غير متاح'
+            : '${speed.round()} Mbps';
 
     return Card(
       child: ListTile(
@@ -737,9 +974,9 @@ String _manufacturerName(DeviceManufacturer manufacturer) =>
     };
 
 String _roleName(DeviceRole role) => switch (role) {
-  DeviceRole.sector => 'Sector',
-  DeviceRole.ptpLink => 'PTP',
-};
+      DeviceRole.sector => 'Sector',
+      DeviceRole.ptpLink => 'PTP',
+    };
 
 String _formatMbps(double? value) {
   if (value == null) {
@@ -758,8 +995,8 @@ String _formatMHz(double? value) =>
 
 String _formatCounterPair(int? errors, int? drops) =>
     errors == null && drops == null
-    ? '—'
-    : 'Errors ${errors ?? '—'} • Drops ${drops ?? '—'}';
+        ? '—'
+        : 'Errors ${errors ?? '—'} • Drops ${drops ?? '—'}';
 
 String _formatUptime(Duration? uptime) {
   if (uptime == null) {

@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dart_snmp/dart_snmp.dart';
 
-import '../models/device_metrics.dart';
 import '../models/device_model.dart';
+import '../models/device_metrics.dart';
 import 'device_service_exceptions.dart';
 import 'snmp_metric_oids.dart';
 
@@ -62,6 +64,41 @@ class SnmpServiceIo {
   static const _mimosaPhyRxRateOid = '1.3.6.1.4.1.43356.2.1.2.7.2.0';
   static const _mimosaPerTxRateOid = '1.3.6.1.4.1.43356.2.1.2.7.3.0';
   static const _mimosaPerRxRateOid = '1.3.6.1.4.1.43356.2.1.2.7.4.0';
+  static const _mikroTikRegistrationMacOid = '1.3.6.1.4.1.14988.1.1.1.2.1.1';
+  static const _mikroTikRegistrationSignalOid = '1.3.6.1.4.1.14988.1.1.1.2.1.3';
+  static const _mikroTikRegistrationTxRateOid = '1.3.6.1.4.1.14988.1.1.1.2.1.8';
+  static const _mikroTikRegistrationRxRateOid = '1.3.6.1.4.1.14988.1.1.1.2.1.9';
+  static const _mikroTikRegistrationRadioNameOid =
+      '1.3.6.1.4.1.14988.1.1.1.2.1.20';
+  static const _arpNetAddressOid = '1.3.6.1.2.1.4.22.1.3';
+  static const _arpPhysAddressOid = '1.3.6.1.2.1.4.22.1.2';
+  static const _mikroTikDhcpIpOid = '1.3.6.1.4.1.14988.1.1.6.2.1.2';
+  static const _mikroTikDhcpMacOid = '1.3.6.1.4.1.14988.1.1.6.2.1.3';
+  static const _mikroTikDhcpNameOid = '1.3.6.1.4.1.14988.1.1.6.2.1.4';
+  static const _mikroTikDhcpIpOidAlternate = '1.3.6.1.4.1.14988.1.1.6.1.1.2';
+  static const _mikroTikDhcpMacOidAlternate = '1.3.6.1.4.1.14988.1.1.6.1.1.3';
+  static const _ubntStationMacOids = [
+    '1.3.6.1.4.1.41112.1.4.7.1.1',
+    '1.3.6.1.4.1.41112.1.4.7.1.2',
+    '1.3.6.1.4.1.41112.1.4.5.1.1',
+  ];
+  static const _ubntStationIpOids = [
+    '1.3.6.1.4.1.41112.1.4.7.1.10',
+    '1.3.6.1.4.1.41112.1.4.5.1.2',
+  ];
+  static const _ubntStationSignalOids = [
+    '1.3.6.1.4.1.41112.1.4.7.1.3',
+    '1.3.6.1.4.1.41112.1.4.5.1.3',
+  ];
+  static const _ubntStationTxRateOids = [
+    '1.3.6.1.4.1.41112.1.4.7.1.11',
+  ];
+  static const _ubntStationRxRateOids = [
+    '1.3.6.1.4.1.41112.1.4.7.1.12',
+  ];
+  static const _ubntStationNameOids = [
+    '1.3.6.1.4.1.41112.1.4.7.1.2',
+  ];
 
   final int? port;
   final Duration timeout;
@@ -169,8 +206,7 @@ class SnmpServiceIo {
         DeviceManufacturer.ubnt => _ubntMetrics,
         DeviceManufacturer.mikrotik => const SnmpMetricOids(),
       };
-      final configuredMetrics =
-          _vendorMetricOids[metricManufacturer] ??
+      final configuredMetrics = _vendorMetricOids[metricManufacturer] ??
           _vendorMetricOids[device.manufacturer] ??
           defaults;
       final vendorMetrics = SnmpMetricOids(
@@ -186,8 +222,7 @@ class SnmpServiceIo {
       final ccq = vendorMetrics.ccqPercent != null
           ? await _readOptionalMetric(session, vendorMetrics.ccqPercent)
           : null;
-      final clients =
-          device.role == DeviceRole.sector &&
+      final clients = device.role == DeviceRole.sector &&
               vendorMetrics.connectedClients != null
           ? await _readOptionalMetric(session, vendorMetrics.connectedClients)
           : null;
@@ -231,12 +266,12 @@ class SnmpServiceIo {
               scale: 100000,
             )
           : null;
-      final txPacketErrorRatePercent =
-          metricManufacturer == DeviceManufacturer.mimosa
+      final txPacketErrorRatePercent = metricManufacturer ==
+              DeviceManufacturer.mimosa
           ? await _readOptionalMetric(session, _mimosaPerTxRateOid, scale: 100)
           : null;
-      final rxPacketErrorRatePercent =
-          metricManufacturer == DeviceManufacturer.mimosa
+      final rxPacketErrorRatePercent = metricManufacturer ==
+              DeviceManufacturer.mimosa
           ? await _readOptionalMetric(session, _mimosaPerRxRateOid, scale: 100)
           : null;
       final inputErrors = await _readInteger(
@@ -265,15 +300,21 @@ class SnmpServiceIo {
       final mimosaDeviceName = metricManufacturer == DeviceManufacturer.mimosa
           ? await _readOptionalText(session, _mimosaDeviceNameOid)
           : null;
+      final connectedSubscribers = device.role == DeviceRole.sector
+          ? metricManufacturer == DeviceManufacturer.mikrotik
+              ? await _readMikroTikSubscribers(session)
+              : metricManufacturer == DeviceManufacturer.ubnt
+                  ? await _readUbiquitiSubscribers(session)
+                  : const <ConnectedSubscriber>[]
+          : const <ConnectedSubscriber>[];
 
       return DeviceMetrics(
         online: true,
         sampledAt: now,
         interfaceName: selectedName,
         interfaceIsUp: interfaceStatus == null ? null : interfaceStatus == 1,
-        lanSpeedMbps: speedBitsPerSecond == null
-            ? null
-            : speedBitsPerSecond / 1000000,
+        lanSpeedMbps:
+            speedBitsPerSecond == null ? null : speedBitsPerSecond / 1000000,
         downloadMbps: rates.downloadMbps,
         uploadMbps: rates.uploadMbps,
         ccqPercent: ccq,
@@ -297,6 +338,7 @@ class SnmpServiceIo {
         outputErrors: outputErrors,
         inputDrops: inputDrops,
         outputDrops: outputDrops,
+        connectedSubscribers: connectedSubscribers,
       );
     } finally {
       session.close();
@@ -491,6 +533,399 @@ class SnmpServiceIo {
 
   static bool _isInOidSubtree(String root, String candidate) =>
       candidate.startsWith('$root.');
+
+  Future<List<ConnectedSubscriber>> _readMikroTikSubscribers(
+    Snmp session,
+  ) async {
+    var dhcpIps = await _walkOidValues(session, _mikroTikDhcpIpOid);
+    var dhcpMacs = await _walkOidValues(session, _mikroTikDhcpMacOid);
+    final dhcpNames = await _walkOidValues(session, _mikroTikDhcpNameOid);
+    if (dhcpIps.isEmpty || dhcpMacs.isEmpty) {
+      final alternateIps =
+          await _walkOidValues(session, _mikroTikDhcpIpOidAlternate);
+      final alternateMacs =
+          await _walkOidValues(session, _mikroTikDhcpMacOidAlternate);
+      dhcpIps = {...dhcpIps, ...alternateIps};
+      dhcpMacs = {...dhcpMacs, ...alternateMacs};
+    }
+    final dhcpByMac = <String, _DhcpSubscriber>{};
+    for (final entry in dhcpMacs.entries) {
+      final mac = _formatMac(entry.value);
+      if (mac == null) {
+        continue;
+      }
+      dhcpByMac[mac] = _DhcpSubscriber(
+        ipAddress: _formatIp(dhcpIps[entry.key]),
+        hostName: _formatText(dhcpNames[entry.key]),
+      );
+    }
+    final registrations = await _walkOidValues(
+      session,
+      _mikroTikRegistrationMacOid,
+    );
+    if (registrations.isEmpty) {
+      return const [];
+    }
+    final signals = await _walkOidValues(
+      session,
+      _mikroTikRegistrationSignalOid,
+    );
+    final txRates = await _walkOidValues(
+      session,
+      _mikroTikRegistrationTxRateOid,
+    );
+    final rxRates = await _walkOidValues(
+      session,
+      _mikroTikRegistrationRxRateOid,
+    );
+    final radioNames = await _walkOidValues(
+      session,
+      _mikroTikRegistrationRadioNameOid,
+    );
+    final radioNameByMac = <String, String>{};
+    for (final entry in radioNames.entries) {
+      final mac = _macFromTableIndex(entry.key);
+      final radioName = _formatText(entry.value);
+      if (mac != null && radioName != null) {
+        radioNameByMac[mac] = radioName;
+      }
+    }
+    final ipByMac = await _readIpByMacFromArp(session);
+
+    final subscribers = <ConnectedSubscriber>[];
+    for (final entry in registrations.entries) {
+      final mac = _formatMac(entry.value) ?? _macFromTableIndex(entry.key);
+      if (mac == null) {
+        continue;
+      }
+      final signal = _tryInt(signals[entry.key]);
+      final tx = _tryInt(txRates[entry.key]);
+      final rx = _tryInt(rxRates[entry.key]);
+      var radioName = radioNameByMac[mac] ??
+          _radioNameForRegistration(
+            registrationSuffix: entry.key,
+            mac: mac,
+            radioNames: radioNames,
+          );
+      if (radioName == null) {
+        radioName = await _readOptionalText(
+          session,
+          '$_mikroTikRegistrationRadioNameOid.${entry.key}',
+        );
+      }
+      subscribers.add(
+        ConnectedSubscriber(
+          ipAddress: dhcpByMac[mac]?.ipAddress ?? ipByMac[mac],
+          macAddress: mac,
+          hostName: dhcpByMac[mac]?.hostName,
+          radioName: radioName,
+          signalDbm: signal?.toDouble(),
+          downloadMbps: rx == null ? null : rx / 1000000,
+          uploadMbps: tx == null ? null : tx / 1000000,
+        ),
+      );
+    }
+    subscribers.sort(
+      (a, b) => (a.ipAddress ?? '').compareTo(b.ipAddress ?? ''),
+    );
+    return subscribers;
+  }
+
+  Future<List<ConnectedSubscriber>> _readUbiquitiSubscribers(
+    Snmp session,
+  ) async {
+    Map<String, Object?> macs = const {};
+    for (final oid in _ubntStationMacOids) {
+      macs = await _walkOidValues(session, oid);
+      if (macs.isNotEmpty) {
+        break;
+      }
+    }
+    if (macs.isEmpty) {
+      final arpIpByMac = await _readIpByMacFromArp(session);
+      if (arpIpByMac.isEmpty) {
+        return const [];
+      }
+      return arpIpByMac.entries
+          .map(
+            (entry) => ConnectedSubscriber(
+              ipAddress: entry.value,
+              macAddress: entry.key,
+            ),
+          )
+          .toList(growable: false)
+        ..sort(
+          (a, b) => (a.ipAddress ?? '').compareTo(b.ipAddress ?? ''),
+        );
+    }
+
+    Map<String, Object?> ips = const {};
+    for (final oid in _ubntStationIpOids) {
+      ips = await _walkOidValues(session, oid);
+      if (ips.isNotEmpty) {
+        break;
+      }
+    }
+    Map<String, Object?> signals = const {};
+    for (final oid in _ubntStationSignalOids) {
+      signals = await _walkOidValues(session, oid);
+      if (signals.isNotEmpty) {
+        break;
+      }
+    }
+    Map<String, Object?> txRates = const {};
+    for (final oid in _ubntStationTxRateOids) {
+      txRates = await _walkOidValues(session, oid);
+      if (txRates.isNotEmpty) {
+        break;
+      }
+    }
+    Map<String, Object?> rxRates = const {};
+    for (final oid in _ubntStationRxRateOids) {
+      rxRates = await _walkOidValues(session, oid);
+      if (rxRates.isNotEmpty) {
+        break;
+      }
+    }
+    Map<String, Object?> names = const {};
+    for (final oid in _ubntStationNameOids) {
+      names = await _walkOidValues(session, oid);
+      if (names.isNotEmpty) {
+        break;
+      }
+    }
+    final arpIpByMac = await _readIpByMacFromArp(session);
+
+    final subscribers = <ConnectedSubscriber>[];
+    for (final entry in macs.entries) {
+      final mac = _formatMac(entry.value);
+      if (mac == null) {
+        continue;
+      }
+      final signal = _tryInt(signals[entry.key]);
+      final tx = _tryInt(txRates[entry.key]);
+      final rx = _tryInt(rxRates[entry.key]);
+      final stationName = _formatText(names[entry.key]);
+      var ipAddress = _formatIp(ips[entry.key]);
+      ipAddress ??= arpIpByMac[mac];
+      subscribers.add(
+        ConnectedSubscriber(
+          ipAddress: ipAddress,
+          macAddress: mac,
+          hostName: stationName,
+          radioName: stationName,
+          signalDbm: signal?.toDouble(),
+          downloadMbps: rx == null ? null : rx / 1000,
+          uploadMbps: tx == null ? null : tx / 1000,
+        ),
+      );
+    }
+    subscribers.sort(
+      (a, b) => (a.ipAddress ?? '').compareTo(b.ipAddress ?? ''),
+    );
+    return subscribers;
+  }
+
+  Future<Map<String, String>> _readIpByMacFromArp(Snmp session) async {
+    final netAddresses = await _walkOidValues(session, _arpNetAddressOid);
+    final physicalAddresses = await _walkOidValues(session, _arpPhysAddressOid);
+    final ipByMac = <String, String>{};
+
+    for (final entry in physicalAddresses.entries) {
+      final mac = _formatMac(entry.value);
+      if (mac == null) {
+        continue;
+      }
+      final ip = _formatIpFromArpSuffix(entry.key);
+      if (ip != null) {
+        ipByMac[mac] = ip;
+      }
+      final netAddress = netAddresses[entry.key];
+      final netIp = _formatIp(netAddress);
+      if (netIp != null) {
+        ipByMac[mac] = netIp;
+      }
+    }
+
+    for (final entry in netAddresses.entries) {
+      final ip = _formatIp(entry.value);
+      if (ip == null) {
+        continue;
+      }
+      final physical = physicalAddresses[entry.key];
+      final mac = _formatMac(physical);
+      if (mac != null) {
+        ipByMac[mac] = ip;
+      }
+    }
+    return ipByMac;
+  }
+
+  Future<Map<String, Object?>> _walkOidValues(
+    Snmp session,
+    String baseOid,
+  ) async {
+    final values = <String, Object?>{};
+    var cursor = baseOid;
+    while (true) {
+      late final Message message;
+      try {
+        message = await session.getNext(Oid.fromString(cursor));
+      } catch (_) {
+        break;
+      }
+      if (message.pdu.error != PduError.noError ||
+          message.pdu.varbinds.isEmpty) {
+        break;
+      }
+      final binding = message.pdu.varbinds.first;
+      if (binding.tag == VarbindType.endOfMibView.value) {
+        break;
+      }
+      final oid = binding.oid.identifier;
+      if (oid == null || !_isInOidSubtree(baseOid, oid) || oid == cursor) {
+        break;
+      }
+      values[oid.substring(baseOid.length + 1)] = binding.value;
+      cursor = oid;
+    }
+    return values;
+  }
+
+  String? _formatText(Object? value) {
+    if (value == null) {
+      return null;
+    }
+    if (value is List<int>) {
+      final text = utf8.decode(value, allowMalformed: true).trim();
+      return text.isEmpty ? null : text;
+    }
+    final text = value.toString().trim();
+    return text.isEmpty ? null : text;
+  }
+
+  String? _macFromTableIndex(String index) {
+    final parts = index.split('.');
+    if (parts.length < 6) {
+      return null;
+    }
+    for (var start = 0; start <= parts.length - 6; start++) {
+      final macParts =
+          parts.skip(start).take(6).map(int.tryParse).toList(growable: false);
+      if (macParts.any(
+        (part) => part == null || part < 0 || part > 255,
+      )) {
+        continue;
+      }
+      return macParts
+          .map((part) => part!.toRadixString(16).padLeft(2, '0').toUpperCase())
+          .join(':');
+    }
+    return null;
+  }
+
+  String? _radioNameForRegistration({
+    required String registrationSuffix,
+    required String mac,
+    required Map<String, Object?> radioNames,
+  }) {
+    for (final entry in radioNames.entries) {
+      final radioMac = _macFromTableIndex(entry.key);
+      if (radioMac == mac) {
+        return _formatText(entry.value);
+      }
+    }
+
+    for (final entry in radioNames.entries) {
+      if (entry.key == registrationSuffix) {
+        return _formatText(entry.value);
+      }
+    }
+
+    final macSuffix = mac
+        .split(':')
+        .map((byte) => int.parse(byte, radix: 16).toString())
+        .join('.');
+    for (final entry in radioNames.entries) {
+      if (entry.key.startsWith('$macSuffix.') ||
+          entry.key.contains('.$macSuffix.')) {
+        return _formatText(entry.value);
+      }
+    }
+    return null;
+  }
+
+  String? _formatMac(Object? value) {
+    if (value is Uint8List) {
+      if (value.length != 6) {
+        return null;
+      }
+      return value
+          .map((byte) => byte.toRadixString(16).padLeft(2, '0').toUpperCase())
+          .join(':');
+    }
+    if (value is! List<int>) {
+      final text = value?.toString().trim();
+      if (text == null || text.isEmpty) {
+        return null;
+      }
+      final colonOrHyphenForm = text.replaceAll('-', ':').toUpperCase().trim();
+      if (RegExp(r'^[0-9A-F]{2}(?::[0-9A-F]{2}){5}$')
+          .hasMatch(colonOrHyphenForm)) {
+        return colonOrHyphenForm;
+      }
+      try {
+        final decoded = base64Decode(text);
+        if (decoded.length == 6) {
+          return decoded
+              .map((byte) =>
+                  byte.toRadixString(16).padLeft(2, '0').toUpperCase())
+              .join(':');
+        }
+      } catch (_) {}
+      final normalized = text.replaceAll(RegExp(r'[^0-9A-Fa-f]'), '');
+      if (normalized.length == 12) {
+        return RegExp(r'.{2}')
+            .allMatches(normalized)
+            .map((match) => match.group(0)!.toUpperCase())
+            .join(':');
+      }
+      return null;
+    }
+    if (value.length != 6) {
+      return null;
+    }
+    return value
+        .map((byte) => byte.toRadixString(16).padLeft(2, '0').toUpperCase())
+        .join(':');
+  }
+
+  String? _formatIp(Object? value) {
+    if (value is List<int> && value.length == 4) {
+      return value.join('.');
+    }
+    final text = value?.toString().trim();
+    if (text == null || text.isEmpty) {
+      return null;
+    }
+    if (InternetAddress.tryParse(text) != null) {
+      return text;
+    }
+    return null;
+  }
+
+  String? _formatIpFromArpSuffix(String suffix) {
+    final parts = suffix.split('.');
+    if (parts.length < 4) {
+      return null;
+    }
+    final start = parts.length - 4;
+    final ip = parts.skip(start).map(int.tryParse).toList(growable: false);
+    if (ip.any((part) => part == null || part < 0 || part > 255)) {
+      return null;
+    }
+    return ip.join('.');
+  }
 
   static bool _isTimeoutError(Object error) {
     final message = error.toString().toLowerCase();
@@ -744,6 +1179,19 @@ class SnmpServiceIo {
     return parsed;
   }
 
+  static int? _tryInt(Object? value) {
+    if (value == null) {
+      return null;
+    }
+    if (value is int) {
+      return value;
+    }
+    if (value is num) {
+      return value.toInt();
+    }
+    return int.tryParse(value.toString());
+  }
+
   static BigInt _asBigInt(Object? value) {
     if (value is BigInt) {
       return value;
@@ -757,6 +1205,13 @@ class SnmpServiceIo {
     }
     return parsed;
   }
+}
+
+class _DhcpSubscriber {
+  const _DhcpSubscriber({this.ipAddress, this.hostName});
+
+  final String? ipAddress;
+  final String? hostName;
 }
 
 class _CounterSample {

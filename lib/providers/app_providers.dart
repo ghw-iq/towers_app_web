@@ -39,7 +39,8 @@ final towersListProvider = FutureProvider<List<Tower>>((ref) async {
 });
 
 // 6. مزود الإحصائيات المالية
-final financialSummaryProvider = FutureProvider<Map<String, double>>((ref) async {
+final financialSummaryProvider =
+    FutureProvider<Map<String, double>>((ref) async {
   final userId = ref.watch(currentUserIdProvider);
   if (userId == null) {
     return {
@@ -59,7 +60,8 @@ final financialSummaryProvider = FutureProvider<Map<String, double>>((ref) async
 
 // 7. مزودات التبويب الأول (الرئيسية)
 final unpaidLimitProvider = StateProvider<int>((ref) => 10);
-final homeDebtSortProvider = StateProvider<DebtSortType>((ref) => DebtSortType.oldestDebt);
+final homeDebtSortProvider =
+    StateProvider<DebtSortType>((ref) => DebtSortType.oldestDebt);
 final homeSearchQueryProvider = StateProvider<String>((ref) => '');
 
 final unpaidSubscribersProvider = FutureProvider<List<Subscriber>>((ref) async {
@@ -82,7 +84,8 @@ final unpaidSubscribersProvider = FutureProvider<List<Subscriber>>((ref) async {
 // 8. مزودات التبويب الثاني (الأبراج)
 final selectedTowerFilterProvider = StateProvider<String?>((ref) => null);
 
-final subscribersByTowerProvider = FutureProvider<List<Subscriber>>((ref) async {
+final subscribersByTowerProvider =
+    FutureProvider<List<Subscriber>>((ref) async {
   final userId = ref.watch(currentUserIdProvider);
   if (userId == null) return [];
 
@@ -92,6 +95,12 @@ final subscribersByTowerProvider = FutureProvider<List<Subscriber>>((ref) async 
     towerId: selectedTowerId,
     unpaidOnly: false,
   );
+});
+
+final allSubscribersProvider = FutureProvider<List<Subscriber>>((ref) async {
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) return [];
+  return await ref.watch(appServiceProvider).getSubscribers(unpaidOnly: false);
 });
 
 // 9. مزود جلب بيانات مشترك واحد محدثة لحظياً
@@ -106,7 +115,8 @@ final subscriberByIdProvider =
 
 // 10. مزود جلب سجل الحركات والملاحظات لمشترك معين
 final subscriberTransactionsProvider =
-    FutureProvider.family<List<SubscriberTransaction>, String>((ref, subscriberId) async {
+    FutureProvider.family<List<SubscriberTransaction>, String>(
+        (ref, subscriberId) async {
   final userId = ref.watch(currentUserIdProvider);
   if (userId == null) return [];
 
@@ -118,7 +128,8 @@ final subscriberTransactionsProvider =
 final cashBoxExpenseLimitProvider = StateProvider<int>((ref) => 5);
 final cashBoxPaymentLimitProvider = StateProvider<int>((ref) => 5);
 
-final cashBoxTransactionsProvider = FutureProvider<List<CashBoxTransaction>>((ref) async {
+final cashBoxTransactionsProvider =
+    FutureProvider<List<CashBoxTransaction>>((ref) async {
   final userId = ref.watch(currentUserIdProvider);
   if (userId == null) return [];
 
@@ -136,7 +147,8 @@ final adminUsersListProvider = FutureProvider<List<UserProfile>>((ref) async {
 });
 
 // 13. مزود باقات واشتراكات الشركة المزودة
-final subscriptionPlansProvider = FutureProvider<List<SubscriptionPlan>>((ref) async {
+final subscriptionPlansProvider =
+    FutureProvider<List<SubscriptionPlan>>((ref) async {
   final userId = ref.watch(currentUserIdProvider);
   if (userId == null) return [];
 
@@ -150,7 +162,8 @@ final profitFromDateProvider = StateProvider<DateTime?>((ref) => null);
 final profitToDateProvider = StateProvider<DateTime?>((ref) => null);
 final profitListLimitProvider = StateProvider<int>((ref) => 5);
 
-final profitTransactionsProvider = FutureProvider<List<SubscriberTransaction>>((ref) async {
+final profitTransactionsProvider =
+    FutureProvider<List<SubscriberTransaction>>((ref) async {
   final userId = ref.watch(currentUserIdProvider);
   if (userId == null) return [];
 
@@ -162,7 +175,8 @@ final profitTransactionsProvider = FutureProvider<List<SubscriberTransaction>>((
 final reportsFromDateProvider = StateProvider<DateTime?>((ref) => null);
 final reportsToDateProvider = StateProvider<DateTime?>((ref) => null);
 
-final planSubscriberCountsProvider = FutureProvider<Map<String, int>>((ref) async {
+final planSubscriberCountsProvider =
+    FutureProvider<Map<String, int>>((ref) async {
   final userId = ref.watch(currentUserIdProvider);
   if (userId == null) return {};
 

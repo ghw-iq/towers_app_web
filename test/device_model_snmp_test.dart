@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:dart_snmp/dart_snmp.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tower_manager/features/devices/data/models/device_model.dart';
+import 'package:tower_manager/features/devices/data/models/device_metrics.dart';
 import 'package:tower_manager/features/devices/data/services/snmp_service_io.dart';
 
 class _FakeMikroTikSnmpAgent {
@@ -172,5 +173,15 @@ void main() {
     expect(metrics.interfaceName, 'ether1');
     expect(metrics.interfaceIsUp, isTrue);
     expect(metrics.lanSpeedMbps, 1000);
+  });
+
+  test('stores MikroTik Radio Name in connected subscriber data', () {
+    const subscriber = ConnectedSubscriber(
+      macAddress: 'F4:52:14:74:2B:74',
+      radioName: 'FALAH-DADOS-MA',
+      signalDbm: -57,
+    );
+
+    expect(subscriber.radioName, 'FALAH-DADOS-MA');
   });
 }

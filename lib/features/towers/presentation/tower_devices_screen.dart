@@ -186,36 +186,38 @@ class _TowerDevicesScreenState extends State<TowerDevicesScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _loadError != null
-          ? _LoadError(message: _loadError!, onRetry: _loadDevices)
-          : _devices.isEmpty
-          ? const _NoDevices()
-          : RefreshIndicator(
-              onRefresh: _loadDevices,
-              child: ListView(
-                padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 96),
-                children: [
-                  _SectionHeader(
-                    icon: Icons.swap_horiz,
-                    title: 'اللينكات الرئيسية (PTP)',
-                    count: links.length,
-                  ),
-                  if (links.isEmpty)
-                    const _SectionEmpty(message: 'لا توجد لينكات رئيسية.')
-                  else
-                    ...links.map(_buildDeviceCard),
-                  const SizedBox(height: 18),
-                  _SectionHeader(
-                    icon: Icons.wifi,
-                    title: 'السيكتورات (Sectors)',
-                    count: sectors.length,
-                  ),
-                  if (sectors.isEmpty)
-                    const _SectionEmpty(message: 'لا توجد سيكتورات.')
-                  else
-                    ...sectors.map(_buildDeviceCard),
-                ],
-              ),
-            ),
+              ? _LoadError(message: _loadError!, onRetry: _loadDevices)
+              : _devices.isEmpty
+                  ? const _NoDevices()
+                  : RefreshIndicator(
+                      onRefresh: _loadDevices,
+                      child: ListView(
+                        padding:
+                            const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 96),
+                        children: [
+                          _SectionHeader(
+                            icon: Icons.swap_horiz,
+                            title: 'اللينكات الرئيسية (PTP)',
+                            count: links.length,
+                          ),
+                          if (links.isEmpty)
+                            const _SectionEmpty(
+                                message: 'لا توجد لينكات رئيسية.')
+                          else
+                            ...links.map(_buildDeviceCard),
+                          const SizedBox(height: 18),
+                          _SectionHeader(
+                            icon: Icons.wifi,
+                            title: 'السيكتورات (Sectors)',
+                            count: sectors.length,
+                          ),
+                          if (sectors.isEmpty)
+                            const _SectionEmpty(message: 'لا توجد سيكتورات.')
+                          else
+                            ...sectors.map(_buildDeviceCard),
+                        ],
+                      ),
+                    ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _editDevice(),
         icon: const Icon(Icons.add),
@@ -226,16 +228,26 @@ class _TowerDevicesScreenState extends State<TowerDevicesScreen> {
 
   Widget _buildDeviceCard(DeviceModel device) {
     final probe = _probes[device.id];
+    final hasSectorAlert = probe?.isOnline == true &&
+        device.role == DeviceRole.sector &&
+        ((probe?.metrics?.ccqPercent != null &&
+                probe!.metrics!.ccqPercent! < 60) ||
+            (probe?.metrics?.signalDbm != null &&
+                probe!.metrics!.signalDbm! < -60));
     final statusColor = probe == null
         ? Theme.of(context).colorScheme.outline
-        : probe.isOnline
-        ? Colors.green
-        : Theme.of(context).colorScheme.error;
+        : hasSectorAlert
+            ? Theme.of(context).colorScheme.error
+            : probe.isOnline
+                ? Colors.green
+                : Theme.of(context).colorScheme.error;
     final statusLabel = probe == null
         ? 'غير مفحوص'
-        : probe.isOnline
-        ? 'متصل'
-        : 'غير متصل';
+        : hasSectorAlert
+            ? 'تنبيه ذكي'
+            : probe.isOnline
+                ? 'متصل'
+                : 'غير متصل';
 
     return Card(
       margin: const EdgeInsets.only(top: 8),
@@ -273,6 +285,11 @@ class _TowerDevicesScreenState extends State<TowerDevicesScreen> {
                     'LAN ${_formatPortSpeed(probe!.metrics?.lanSpeedMbps)}',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
+                  if (device.role == DeviceRole.sector)
+                    Text(
+                      'متصلون ${probe.metrics?.connectedClients ?? probe.metrics?.connectedSubscribers.length ?? 0}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                   Text(
                     'Signal ${_formatSignal(probe.metrics?.signalDbm)}',
                     style: Theme.of(context).textTheme.bodySmall,

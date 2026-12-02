@@ -31,6 +31,7 @@ class DeviceMetrics {
     this.inputDrops,
     this.outputDrops,
     this.warning,
+    this.connectedSubscribers = const [],
   });
 
   final bool online;
@@ -62,4 +63,25 @@ class DeviceMetrics {
   final int? inputDrops;
   final int? outputDrops;
   final String? warning;
+  final List<ConnectedSubscriber> connectedSubscribers;
+}
+
+class ConnectedSubscriber {
+  const ConnectedSubscriber({
+    this.ipAddress,
+    this.macAddress,
+    this.hostName,
+    this.radioName,
+    this.signalDbm,
+    this.downloadMbps,
+    this.uploadMbps,
+  });
+
+  final String? ipAddress;
+  final String? macAddress;
+  final String? hostName;
+  final String? radioName;
+  final double? signalDbm;
+  final double? downloadMbps;
+  final double? uploadMbps;
 }

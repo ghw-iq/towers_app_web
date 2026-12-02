@@ -45,7 +45,8 @@ class UserProfile {
       'role': role,
       if (passcode != null) 'passcode': passcode,
       'backup_interval_days': backupIntervalDays,
-      if (lastBackupAt != null) 'last_backup_at': lastBackupAt!.toUtc().toIso8601String(),
+      if (lastBackupAt != null)
+        'last_backup_at': lastBackupAt!.toUtc().toIso8601String(),
     };
   }
 
@@ -117,6 +118,8 @@ class Subscriber {
   final DateTime lastDebtUpdatedAt;
   final DateTime createdAt;
   final String? towerName;
+  final String? ipAddress;
+  final String? macAddress;
 
   Subscriber({
     required this.id,
@@ -129,6 +132,8 @@ class Subscriber {
     required this.lastDebtUpdatedAt,
     required this.createdAt,
     this.towerName,
+    this.ipAddress,
+    this.macAddress,
   });
 
   factory Subscriber.fromJson(Map<String, dynamic> json) {
@@ -144,7 +149,10 @@ class Subscriber {
         json['last_debt_updated_at'] as String? ?? json['created_at'] as String,
       ),
       createdAt: DateTime.parse(json['created_at'] as String),
-      towerName: json['towers'] != null ? json['towers']['name'] as String? : null,
+      towerName:
+          json['towers'] != null ? json['towers']['name'] as String? : null,
+      ipAddress: json['ip_address'] as String?,
+      macAddress: json['mac_address'] as String?,
     );
   }
 
@@ -156,6 +164,8 @@ class Subscriber {
       'phone': phone,
       'debt_amount': debtAmount,
       'paid_amount': paidAmount,
+      if (ipAddress != null) 'ip_address': ipAddress,
+      if (macAddress != null) 'mac_address': macAddress,
     };
   }
 
@@ -167,6 +177,8 @@ class Subscriber {
     double? paidAmount,
     DateTime? lastDebtUpdatedAt,
     String? towerName,
+    String? ipAddress,
+    String? macAddress,
   }) {
     return Subscriber(
       id: id,
@@ -179,6 +191,8 @@ class Subscriber {
       lastDebtUpdatedAt: lastDebtUpdatedAt ?? this.lastDebtUpdatedAt,
       createdAt: createdAt,
       towerName: towerName ?? this.towerName,
+      ipAddress: ipAddress ?? this.ipAddress,
+      macAddress: macAddress ?? this.macAddress,
     );
   }
 }
@@ -262,7 +276,8 @@ class SubscriberTransaction {
 
   factory SubscriberTransaction.fromJson(Map<String, dynamic> json) {
     final subMap = json['subscribers'] as Map<String, dynamic>?;
-    final towerMap = subMap != null ? subMap['towers'] as Map<String, dynamic>? : null;
+    final towerMap =
+        subMap != null ? subMap['towers'] as Map<String, dynamic>? : null;
 
     return SubscriberTransaction(
       id: json['id'] as String,
