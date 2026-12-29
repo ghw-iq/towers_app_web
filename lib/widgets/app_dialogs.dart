@@ -217,10 +217,13 @@ class AppDialogs {
                       controller: phoneController,
                       keyboardType: TextInputType.phone,
                       decoration: const InputDecoration(
-                        labelText: 'رقم الهاتف *',
+                        labelText: 'رقم الهاتف (اختياري)',
                         hintText: '07xxxxxxxxx',
                       ),
-                      validator: AppValidators.validatePhone,
+                      validator: (v) {
+                        if (v == null || v.trim().isEmpty) return null;
+                        return AppValidators.validatePhone(v);
+                      },
                       onChanged: (_) {
                         if (errorMessage != null) {
                           setState(() => errorMessage = null);

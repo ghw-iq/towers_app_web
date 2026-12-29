@@ -218,21 +218,23 @@ class AppService {
 
     final cleanPhone = phone.trim();
 
-    final existingList = await _client
-        .from(AppTables.subscribers)
-        .select('id, full_name, towers(name)')
-        .eq('phone', cleanPhone)
-        .limit(1);
+    if (cleanPhone.isNotEmpty) {
+      final existingList = await _client
+          .from(AppTables.subscribers)
+          .select('id, full_name, towers(name)')
+          .eq('phone', cleanPhone)
+          .limit(1);
 
-    if ((existingList as List).isNotEmpty) {
-      final existing = existingList.first;
-      final towerName =
-          existing['towers'] != null ? existing['towers']['name'] : '';
-      final towerInfo = (towerName != null && towerName.toString().isNotEmpty)
-          ? ' - برج: $towerName'
-          : '';
-      throw Exception(
-          'هذا المشترك موجود بالفعل (${existing['full_name']}$towerInfo)');
+      if ((existingList as List).isNotEmpty) {
+        final existing = existingList.first;
+        final towerName =
+            existing['towers'] != null ? existing['towers']['name'] : '';
+        final towerInfo = (towerName != null && towerName.toString().isNotEmpty)
+            ? ' - برج: $towerName'
+            : '';
+        throw Exception(
+            'هذا المشترك موجود بالفعل (${existing['full_name']}$towerInfo)');
+      }
     }
 
     double finalDebt = initialDebt;

@@ -17,6 +17,7 @@ class TowersScreen extends ConsumerStatefulWidget {
 
 class _TowersScreenState extends ConsumerState<TowersScreen> {
   final TextEditingController _towerController = TextEditingController();
+  String _subscriberSort = 'highest_debt';
 
   @override
   void dispose() {
@@ -67,7 +68,8 @@ class _TowersScreenState extends ConsumerState<TowersScreen> {
                           ),
                         ),
                         ElevatedButton.icon(
-                          onPressed: () => AppDialogs.showAddTower(context, ref),
+                          onPressed: () =>
+                              AppDialogs.showAddTower(context, ref),
                           icon: const Icon(Icons.add, size: 18),
                           label: const Text('إضافة برج'),
                         ),
@@ -77,11 +79,13 @@ class _TowersScreenState extends ConsumerState<TowersScreen> {
 
                   Tower? currentTower;
                   try {
-                    currentTower = towers.firstWhere((t) => t.id == selectedTowerId);
+                    currentTower =
+                        towers.firstWhere((t) => t.id == selectedTowerId);
                   } catch (_) {
                     if (selectedTowerId == null && towers.isNotEmpty) {
                       WidgetsBinding.instance.addPostFrameCallback((_) {
-                        ref.read(selectedTowerFilterProvider.notifier).state = towers.first.id;
+                        ref.read(selectedTowerFilterProvider.notifier).state =
+                            towers.first.id;
                         _towerController.text = towers.first.name;
                       });
                       currentTower = towers.first;
@@ -96,19 +100,23 @@ class _TowersScreenState extends ConsumerState<TowersScreen> {
                           enableFilter: true,
                           requestFocusOnTap: true,
                           width: MediaQuery.of(context).size.width - 80,
-                          leadingIcon: const Icon(Icons.cell_tower, color: AppColors.primary),
+                          leadingIcon: const Icon(Icons.cell_tower,
+                              color: AppColors.primary),
                           label: const Text('ابحث أو اختر البرج *'),
                           initialSelection: currentTower,
                           dropdownMenuEntries: towers.map((tower) {
                             return DropdownMenuEntry<Tower>(
                               value: tower,
                               label: tower.name,
-                              leadingIcon: const Icon(Icons.cell_tower, size: 18),
+                              leadingIcon:
+                                  const Icon(Icons.cell_tower, size: 18),
                             );
                           }).toList(),
                           onSelected: (Tower? tower) {
                             if (tower != null) {
-                              ref.read(selectedTowerFilterProvider.notifier).state = tower.id;
+                              ref
+                                  .read(selectedTowerFilterProvider.notifier)
+                                  .state = tower.id;
                             }
                           },
                         ),
@@ -116,8 +124,10 @@ class _TowersScreenState extends ConsumerState<TowersScreen> {
                       if (currentTower != null)
                         IconButton(
                           tooltip: 'حذف هذا البرج',
-                          icon: const Icon(Icons.delete_outline, color: AppColors.debtRed),
-                          onPressed: () => AppDialogs.showDeleteTowerConfirm(context, ref, currentTower!),
+                          icon: const Icon(Icons.delete_outline,
+                              color: AppColors.debtRed),
+                          onPressed: () => AppDialogs.showDeleteTowerConfirm(
+                              context, ref, currentTower!),
                         ),
                     ],
                   );
@@ -132,6 +142,41 @@ class _TowersScreenState extends ConsumerState<TowersScreen> {
               ),
             ),
             const Divider(height: 1, color: AppColors.border),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              color: Colors.white,
+              child: DropdownButtonFormField<String>(
+                initialValue: _subscriberSort,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'ترتيب المشتركين',
+                  prefixIcon: Icon(Icons.sort),
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'highest_debt',
+                    child: Text('الأعلى ديناً'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'oldest_activity',
+                    child: Text('الأبعد تاريخ آخر حركة'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'newest_activity',
+                    child: Text('الأقرب تاريخ آخر حركة'),
+                  ),
+                ],
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() => _subscriberSort = value);
+                  }
+                },
+              ),
+            ),
+            const Divider(height: 1, color: AppColors.border),
 
             // 2. قائمة المشتركين في البرج المختار
             Expanded(
@@ -142,30 +187,52 @@ class _TowersScreenState extends ConsumerState<TowersScreen> {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.people_outline, size: 54, color: Colors.grey.shade400),
+                          Icon(Icons.people_outline,
+                              size: 54, color: Colors.grey.shade400),
                           const SizedBox(height: 12),
                           const Text(
                             'لا يوجد مشتركين في هذا البرج',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textSecondary),
+                            style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.textSecondary),
                           ),
                           const SizedBox(height: 16),
                           ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(minimumSize: const Size(180, 42)),
+                            style: ElevatedButton.styleFrom(
+                                minimumSize: const Size(180, 42)),
                             icon: const Icon(Icons.person_add, size: 18),
                             label: const Text('إضافة مشترك جديد'),
-                            onPressed: () => AppDialogs.showAddSubscriber(context, ref),
+                            onPressed: () =>
+                                AppDialogs.showAddSubscriber(context, ref),
                           ),
                         ],
                       ),
                     );
                   }
 
+                  final sortedSubscribers = List<Subscriber>.of(subscribers);
+                  if (_subscriberSort == 'highest_debt') {
+                    sortedSubscribers
+                        .sort((a, b) => b.debtAmount.compareTo(a.debtAmount));
+                  } else if (_subscriberSort == 'oldest_activity') {
+                    sortedSubscribers.sort(
+                      (a, b) =>
+                          a.lastDebtUpdatedAt.compareTo(b.lastDebtUpdatedAt),
+                    );
+                  } else {
+                    sortedSubscribers.sort(
+                      (a, b) =>
+                          b.lastDebtUpdatedAt.compareTo(a.lastDebtUpdatedAt),
+                    );
+                  }
+
                   return ListView.separated(
                     padding: const EdgeInsets.all(16),
-                    itemCount: subscribers.length,
+                    itemCount: sortedSubscribers.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (ctx, index) {
-                      final sub = subscribers[index];
+                      final sub = sortedSubscribers[index];
                       final hasDebt = sub.debtAmount > 0;
 
                       return InkWell(
@@ -174,7 +241,8 @@ class _TowersScreenState extends ConsumerState<TowersScreen> {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => SubscriberDetailsScreen(subscriber: sub),
+                              builder: (_) =>
+                                  SubscriberDetailsScreen(subscriber: sub),
                             ),
                           );
                         },
@@ -184,7 +252,9 @@ class _TowersScreenState extends ConsumerState<TowersScreen> {
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
-                              color: hasDebt ? AppColors.debtRed.withValues(alpha: 0.3) : AppColors.border,
+                              color: hasDebt
+                                  ? AppColors.debtRed.withValues(alpha: 0.3)
+                                  : AppColors.border,
                             ),
                           ),
                           child: Row(
@@ -192,10 +262,15 @@ class _TowersScreenState extends ConsumerState<TowersScreen> {
                               CircleAvatar(
                                 backgroundColor: hasDebt
                                     ? AppColors.debtRed.withValues(alpha: 0.1)
-                                    : AppColors.paidGreen.withValues(alpha: 0.1),
+                                    : AppColors.paidGreen
+                                        .withValues(alpha: 0.1),
                                 child: Icon(
-                                  hasDebt ? Icons.warning_amber_rounded : Icons.done_all,
-                                  color: hasDebt ? AppColors.debtRed : AppColors.paidGreen,
+                                  hasDebt
+                                      ? Icons.warning_amber_rounded
+                                      : Icons.done_all,
+                                  color: hasDebt
+                                      ? AppColors.debtRed
+                                      : AppColors.paidGreen,
                                   size: 20,
                                 ),
                               ),
@@ -206,17 +281,23 @@ class _TowersScreenState extends ConsumerState<TowersScreen> {
                                   children: [
                                     Text(
                                       sub.fullName,
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 15),
                                     ),
                                     const SizedBox(height: 3),
                                     Text(
                                       sub.phone,
-                                      style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                                      style: const TextStyle(
+                                          fontSize: 13,
+                                          color: AppColors.textSecondary),
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
                                       'آخر حركة: ${dateFormatter.format(sub.lastDebtUpdatedAt.toLocal())}',
-                                      style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                                      style: const TextStyle(
+                                          fontSize: 11,
+                                          color: AppColors.textSecondary),
                                     ),
                                   ],
                                 ),
@@ -229,7 +310,9 @@ class _TowersScreenState extends ConsumerState<TowersScreen> {
                                     style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.bold,
-                                      color: hasDebt ? AppColors.debtRed : AppColors.paidGreen,
+                                      color: hasDebt
+                                          ? AppColors.debtRed
+                                          : AppColors.paidGreen,
                                     ),
                                   ),
                                   const SizedBox(height: 6),
@@ -238,16 +321,24 @@ class _TowersScreenState extends ConsumerState<TowersScreen> {
                                       ElevatedButton(
                                         style: ElevatedButton.styleFrom(
                                           minimumSize: const Size(60, 30),
-                                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 8),
                                           backgroundColor: AppColors.secondary,
                                         ),
-                                        onPressed: () => AppDialogs.showUpdateDebt(context, ref, sub),
-                                        child: const Text('تسديد', style: TextStyle(fontSize: 11)),
+                                        onPressed: () =>
+                                            AppDialogs.showUpdateDebt(
+                                                context, ref, sub),
+                                        child: const Text('تسديد',
+                                            style: TextStyle(fontSize: 11)),
                                       ),
                                       const SizedBox(width: 4),
                                       IconButton(
-                                        icon: const Icon(Icons.delete_outline, size: 20, color: AppColors.textSecondary),
-                                        onPressed: () => AppDialogs.showDeleteSubscriberConfirm(context, ref, sub),
+                                        icon: const Icon(Icons.delete_outline,
+                                            size: 20,
+                                            color: AppColors.textSecondary),
+                                        onPressed: () => AppDialogs
+                                            .showDeleteSubscriberConfirm(
+                                                context, ref, sub),
                                       ),
                                     ],
                                   ),
@@ -270,7 +361,8 @@ class _TowersScreenState extends ConsumerState<TowersScreen> {
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: AppColors.primary,
         icon: const Icon(Icons.person_add, color: Colors.white),
-        label: const Text('مشترك جديد', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        label: const Text('مشترك جديد',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
         onPressed: () => AppDialogs.showAddSubscriber(context, ref),
       ),
     );
