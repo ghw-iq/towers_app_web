@@ -353,14 +353,6 @@ class _TowersScreenState extends ConsumerState<TowersScreen> {
                                             style: TextStyle(fontSize: 11)),
                                       ),
                                       const SizedBox(width: 4),
-                                      IconButton(
-                                        icon: const Icon(Icons.delete_outline,
-                                            size: 20,
-                                            color: AppColors.textSecondary),
-                                        onPressed: () => AppDialogs
-                                            .showDeleteSubscriberConfirm(
-                                                context, ref, sub),
-                                      ),
                                     ],
                                   ),
                                 ],
