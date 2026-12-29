@@ -122,12 +122,33 @@ class _TowersScreenState extends ConsumerState<TowersScreen> {
                         ),
                       ),
                       if (currentTower != null)
-                        IconButton(
-                          tooltip: 'حذف هذا البرج',
-                          icon: const Icon(Icons.delete_outline,
-                              color: AppColors.debtRed),
-                          onPressed: () => AppDialogs.showDeleteTowerConfirm(
-                              context, ref, currentTower!),
+                        PopupMenuButton<String>(
+                          tooltip: 'خيارات البرج',
+                          icon: const Icon(Icons.more_vert),
+                          onSelected: (value) async {
+                            if (value == 'delete') {
+                              await AppDialogs.showDeleteTowerConfirm(
+                                context,
+                                ref,
+                                currentTower!,
+                              );
+                            }
+                          },
+                          itemBuilder: (context) => const [
+                            PopupMenuItem(
+                              value: 'delete',
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.delete_outline,
+                                    color: AppColors.debtRed,
+                                  ),
+                                  SizedBox(width: 8),
+                                  Text('حذف البرج'),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                     ],
                   );
