@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../core/constants.dart';
 import '../models/app_models.dart';
@@ -129,6 +130,7 @@ class AppDialogs {
     String paymentMode = 'credit';
     String? errorMessage;
     bool isLoading = false;
+    DateTime transactionDate = DateTime.now();
 
     final towers = ref.read(towersListProvider).value ?? [];
     final plans = ref.read(subscriptionPlansProvider).value ?? [];
@@ -366,6 +368,32 @@ class AppDialogs {
                         return null;
                       },
                     ),
+                    const SizedBox(height: 12),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: ctx,
+                          initialDate: transactionDate,
+                          firstDate: DateTime(2020),
+                          lastDate: DateTime.now(),
+                          helpText: 'اختر تاريخ الاشتراك أو الدين',
+                        );
+                        if (picked != null) {
+                          setState(() => transactionDate = picked);
+                        }
+                      },
+                      child: InputDecorator(
+                        decoration: const InputDecoration(
+                          labelText: 'تاريخ الإضافة',
+                          prefixIcon: Icon(Icons.calendar_month_outlined),
+                        ),
+                        child: Text(
+                          DateFormat('yyyy/MM/dd').format(transactionDate),
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
 
                     // رسالة الخطأ الواضحة داخل النافذة (مثلاً عند تكرار رقم الهاتف)
                     if (errorMessage != null) ...[
@@ -428,6 +456,13 @@ class AppDialogs {
                                       plan: selectedPlan,
                                       sellingPrice: sell,
                                       paymentMode: paymentMode,
+                                      transactionDate: DateTime(
+                                        transactionDate.year,
+                                        transactionDate.month,
+                                        transactionDate.day,
+                                        DateTime.now().hour,
+                                        DateTime.now().minute,
+                                      ),
                                     );
 
                                 ref.invalidate(unpaidSubscribersProvider);
@@ -482,6 +517,7 @@ class AppDialogs {
     SubscriptionPlan? selectedPlan;
     String paymentMode = 'credit';
     bool isLoading = false;
+    DateTime transactionDate = DateTime.now();
 
     final plans = ref.read(subscriptionPlansProvider).value ?? [];
 
@@ -734,6 +770,36 @@ class AppDialogs {
                         prefixIcon: Icon(Icons.edit_note),
                       ),
                     ),
+                    const SizedBox(height: 12),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: ctx,
+                          initialDate: transactionDate,
+                          firstDate: DateTime(2020),
+                          lastDate: DateTime.now(),
+                          helpText: 'اختر تاريخ الحركة',
+                        );
+                        if (picked != null) {
+                          setState(() {
+                            transactionDate = picked;
+                          });
+                        }
+                      },
+                      child: InputDecorator(
+                        decoration: const InputDecoration(
+                          labelText: 'تاريخ الإضافة / الاشتراك',
+                          prefixIcon: Icon(Icons.calendar_month_outlined),
+                        ),
+                        child: Text(
+                          DateFormat('yyyy/MM/dd').format(transactionDate),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: 20),
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
@@ -794,6 +860,13 @@ class AppDialogs {
                                           (!isPayment && selectedPlan != null)
                                               ? paymentMode
                                               : null,
+                                      transactionDate: DateTime(
+                                        transactionDate.year,
+                                        transactionDate.month,
+                                        transactionDate.day,
+                                        DateTime.now().hour,
+                                        DateTime.now().minute,
+                                      ),
                                     );
 
                                 ref.invalidate(unpaidSubscribersProvider);

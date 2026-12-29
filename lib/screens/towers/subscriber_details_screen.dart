@@ -18,11 +18,13 @@ class SubscriberDetailsScreen extends ConsumerWidget {
     SubscriberTransaction tx,
   ) async {
     final formKey = GlobalKey<FormState>();
-    final amountController = TextEditingController(text: tx.amount.toStringAsFixed(0));
+    final amountController =
+        TextEditingController(text: tx.amount.toStringAsFixed(0));
     final notesController = TextEditingController(text: tx.notes ?? '');
     final currencyFmt = NumberFormat('#,##0', 'en_US');
     String? errorMsg;
     bool isLoading = false;
+    DateTime transactionDate = tx.createdAt.toLocal();
 
     final bool isPlanTx = tx.planName != null && tx.costPrice != null;
     final bool isCashSub = tx.type == 'cash_subscription';
@@ -47,8 +49,10 @@ class SubscriberDetailsScreen extends ConsumerWidget {
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) {
-          final enteredAmount = double.tryParse(amountController.text.trim()) ?? 0.0;
-          final updatedProfit = isPlanTx ? (enteredAmount - tx.costPrice!) : 0.0;
+          final enteredAmount =
+              double.tryParse(amountController.text.trim()) ?? 0.0;
+          final updatedProfit =
+              isPlanTx ? (enteredAmount - tx.costPrice!) : 0.0;
 
           return Padding(
             padding: EdgeInsets.only(
@@ -66,12 +70,14 @@ class SubscriberDetailsScreen extends ConsumerWidget {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.edit_outlined, color: AppColors.secondary),
+                        const Icon(Icons.edit_outlined,
+                            color: AppColors.secondary),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             headerTitle,
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                            style: const TextStyle(
+                                fontSize: 16, fontWeight: FontWeight.bold),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -82,7 +88,6 @@ class SubscriberDetailsScreen extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: 12),
-
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
@@ -94,10 +99,12 @@ class SubscriberDetailsScreen extends ConsumerWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text('المبلغ المسجل سابقاً:', style: TextStyle(fontSize: 12)),
+                              const Text('المبلغ المسجل سابقاً:',
+                                  style: TextStyle(fontSize: 12)),
                               Text(
                                 '${currencyFmt.format(tx.amount)} د.ع',
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold, fontSize: 14),
                               ),
                             ],
                           ),
@@ -108,14 +115,18 @@ class SubscriberDetailsScreen extends ConsumerWidget {
                               children: [
                                 Text(
                                   'كلفة الشركة: ${currencyFmt.format(tx.costPrice)} د.ع',
-                                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.textSecondary),
                                 ),
                                 Text(
                                   'الربح الجديد: ${currencyFmt.format(updatedProfit)} د.ع',
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
-                                    color: updatedProfit >= 0 ? AppColors.paidGreen : AppColors.debtRed,
+                                    color: updatedProfit >= 0
+                                        ? AppColors.paidGreen
+                                        : AppColors.debtRed,
                                   ),
                                 ),
                               ],
@@ -125,24 +136,27 @@ class SubscriberDetailsScreen extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: 14),
-
                     TextFormField(
                       controller: amountController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
                       decoration: InputDecoration(
-                        labelText: isPlanTx ? 'سعر البيع المعدّل (د.ع) *' : 'المبلغ المعدّل (د.ع) *',
+                        labelText: isPlanTx
+                            ? 'سعر البيع المعدّل (د.ع) *'
+                            : 'المبلغ المعدّل (د.ع) *',
                         prefixIcon: const Icon(Icons.attach_money),
                       ),
                       onChanged: (_) => setState(() => errorMsg = null),
                       validator: (v) {
-                        if (v == null || v.trim().isEmpty) return 'يرجى إدخال المبلغ';
+                        if (v == null || v.trim().isEmpty)
+                          return 'يرجى إدخال المبلغ';
                         final val = double.tryParse(v.trim());
-                        if (val == null || val <= 0) return 'أدخل مبلغاً صحيحاً أكبر من 0';
+                        if (val == null || val <= 0)
+                          return 'أدخل مبلغاً صحيحاً أكبر من 0';
                         return null;
                       },
                     ),
                     const SizedBox(height: 12),
-
                     TextFormField(
                       controller: notesController,
                       maxLines: 2,
@@ -151,7 +165,40 @@ class SubscriberDetailsScreen extends ConsumerWidget {
                         prefixIcon: Icon(Icons.edit_note),
                       ),
                     ),
-
+                    const SizedBox(height: 12),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: ctx,
+                          initialDate: transactionDate,
+                          firstDate: DateTime(2020),
+                          lastDate: DateTime.now(),
+                          helpText: 'اختر تاريخ الحركة',
+                        );
+                        if (picked != null) {
+                          setState(() {
+                            transactionDate = DateTime(
+                              picked.year,
+                              picked.month,
+                              picked.day,
+                              transactionDate.hour,
+                              transactionDate.minute,
+                            );
+                          });
+                        }
+                      },
+                      child: InputDecorator(
+                        decoration: const InputDecoration(
+                          labelText: 'تاريخ الحركة',
+                          prefixIcon: Icon(Icons.calendar_month_outlined),
+                        ),
+                        child: Text(
+                          DateFormat('yyyy/MM/dd').format(transactionDate),
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
                     if (errorMsg != null) ...[
                       const SizedBox(height: 12),
                       Container(
@@ -170,11 +217,10 @@ class SubscriberDetailsScreen extends ConsumerWidget {
                         ),
                       ),
                     ],
-
                     const SizedBox(height: 20),
-
                     ElevatedButton(
-                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.secondary),
+                      style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.secondary),
                       onPressed: isLoading
                           ? null
                           : () async {
@@ -184,15 +230,21 @@ class SubscriberDetailsScreen extends ConsumerWidget {
                                 errorMsg = null;
                               });
                               try {
-                                final newAmount = double.parse(amountController.text.trim());
-                                await ref.read(appServiceProvider).updateSubscriberTransaction(
+                                final newAmount =
+                                    double.parse(amountController.text.trim());
+                                await ref
+                                    .read(appServiceProvider)
+                                    .updateSubscriberTransaction(
                                       oldTx: tx,
                                       newAmount: newAmount,
                                       newNotes: notesController.text,
+                                      newCreatedAt: transactionDate,
                                     );
 
-                                ref.invalidate(subscriberByIdProvider(tx.subscriberId));
-                                ref.invalidate(subscriberTransactionsProvider(tx.subscriberId));
+                                ref.invalidate(
+                                    subscriberByIdProvider(tx.subscriberId));
+                                ref.invalidate(subscriberTransactionsProvider(
+                                    tx.subscriberId));
                                 ref.invalidate(subscribersByTowerProvider);
                                 ref.invalidate(unpaidSubscribersProvider);
                                 ref.invalidate(financialSummaryProvider);
@@ -203,7 +255,8 @@ class SubscriberDetailsScreen extends ConsumerWidget {
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
-                                      content: Text('تم تعديل الحركة وتحديث الرصيد بنجاح'),
+                                      content: Text(
+                                          'تم تعديل الحركة وتحديث الرصيد بنجاح'),
                                       backgroundColor: AppColors.paidGreen,
                                     ),
                                   );
@@ -211,18 +264,22 @@ class SubscriberDetailsScreen extends ConsumerWidget {
                               } catch (e) {
                                 if (ctx.mounted) {
                                   setState(() {
-                                    errorMsg = e.toString().replaceFirst('Exception: ', '');
+                                    errorMsg = e
+                                        .toString()
+                                        .replaceFirst('Exception: ', '');
                                   });
                                 }
                               } finally {
-                                if (ctx.mounted) setState(() => isLoading = false);
+                                if (ctx.mounted)
+                                  setState(() => isLoading = false);
                               }
                             },
                       child: isLoading
                           ? const SizedBox(
                               height: 20,
                               width: 20,
-                              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                              child: CircularProgressIndicator(
+                                  color: Colors.white, strokeWidth: 2),
                             )
                           : const Text('حفظ التعديل'),
                     ),
@@ -241,7 +298,8 @@ class SubscriberDetailsScreen extends ConsumerWidget {
     final liveSubAsync = ref.watch(subscriberByIdProvider(subscriber.id));
     final liveSub = liveSubAsync.value ?? subscriber;
 
-    final transactionsAsync = ref.watch(subscriberTransactionsProvider(subscriber.id));
+    final transactionsAsync =
+        ref.watch(subscriberTransactionsProvider(subscriber.id));
     final currencyFormatter = NumberFormat('#,##0', 'en_US');
     final dateFormatter = DateFormat('yyyy/MM/dd - hh:mm a');
 
@@ -256,7 +314,8 @@ class SubscriberDetailsScreen extends ConsumerWidget {
             icon: const Icon(Icons.more_vert),
             onSelected: (value) async {
               if (value == 'delete') {
-                await AppDialogs.showDeleteSubscriberConfirm(context, ref, liveSub);
+                await AppDialogs.showDeleteSubscriberConfirm(
+                    context, ref, liveSub);
                 if (context.mounted) Navigator.pop(context);
               }
             },
@@ -312,27 +371,34 @@ class SubscriberDetailsScreen extends ConsumerWidget {
                           ? AppColors.debtRed.withValues(alpha: 0.1)
                           : AppColors.paidGreen.withValues(alpha: 0.1),
                       child: Icon(
-                        hasDebt ? Icons.person_outline : Icons.check_circle_outline,
+                        hasDebt
+                            ? Icons.person_outline
+                            : Icons.check_circle_outline,
                         size: 38,
-                        color: hasDebt ? AppColors.debtRed : AppColors.paidGreen,
+                        color:
+                            hasDebt ? AppColors.debtRed : AppColors.paidGreen,
                       ),
                     ),
                     const SizedBox(height: 12),
                     Text(
                       liveSub.fullName,
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                          fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       liveSub.phone,
-                      style: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
+                      style: const TextStyle(
+                          fontSize: 14, color: AppColors.textSecondary),
                     ),
                     if (liveSub.towerName != null) ...[
                       const SizedBox(height: 6),
                       Chip(
-                        avatar: const Icon(Icons.cell_tower, size: 16, color: AppColors.primary),
+                        avatar: const Icon(Icons.cell_tower,
+                            size: 16, color: AppColors.primary),
                         label: Text(liveSub.towerName!),
-                        backgroundColor: AppColors.primary.withValues(alpha: 0.08),
+                        backgroundColor:
+                            AppColors.primary.withValues(alpha: 0.08),
                         side: BorderSide.none,
                       ),
                     ],
@@ -343,23 +409,30 @@ class SubscriberDetailsScreen extends ConsumerWidget {
                         Column(
                           children: [
                             const Text('الدين المتبقي',
-                                style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary)),
                             const SizedBox(height: 4),
                             Text(
                               '${currencyFormatter.format(liveSub.debtAmount)} د.ع',
                               style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
-                                color: hasDebt ? AppColors.debtRed : AppColors.paidGreen,
+                                color: hasDebt
+                                    ? AppColors.debtRed
+                                    : AppColors.paidGreen,
                               ),
                             ),
                           ],
                         ),
-                        Container(height: 30, width: 1, color: AppColors.border),
+                        Container(
+                            height: 30, width: 1, color: AppColors.border),
                         Column(
                           children: [
                             const Text('إجمالي الواصل',
-                                style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary)),
                             const SizedBox(height: 4),
                             Text(
                               '${currencyFormatter.format(liveSub.paidAmount)} د.ع',
@@ -441,7 +514,8 @@ class SubscriberDetailsScreen extends ConsumerWidget {
 
                       String title;
                       if (isCashSub) {
-                        title = 'تفعيل اشتراك (${item.planName ?? 'باقة'}) - نقداً';
+                        title =
+                            'تفعيل اشتراك (${item.planName ?? 'باقة'}) - نقداً';
                       } else if (isPayment) {
                         title = 'تسديد دفعة واصلة';
                       } else if (item.planName != null) {
@@ -450,7 +524,9 @@ class SubscriberDetailsScreen extends ConsumerWidget {
                         title = 'إضافة دين جديد';
                       }
 
-                      final statusColor = isPositiveCash ? AppColors.paidGreen : AppColors.debtRed;
+                      final statusColor = isPositiveCash
+                          ? AppColors.paidGreen
+                          : AppColors.debtRed;
 
                       return Container(
                         padding: const EdgeInsets.all(14),
@@ -466,11 +542,14 @@ class SubscriberDetailsScreen extends ConsumerWidget {
                               children: [
                                 CircleAvatar(
                                   radius: 16,
-                                  backgroundColor: statusColor.withValues(alpha: 0.12),
+                                  backgroundColor:
+                                      statusColor.withValues(alpha: 0.12),
                                   child: Icon(
                                     isCashSub
                                         ? Icons.wifi_tethering
-                                        : (isPayment ? Icons.south_west : Icons.north_east),
+                                        : (isPayment
+                                            ? Icons.south_west
+                                            : Icons.north_east),
                                     color: statusColor,
                                     size: 16,
                                   ),
@@ -478,7 +557,8 @@ class SubscriberDetailsScreen extends ConsumerWidget {
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         title,
@@ -489,8 +569,11 @@ class SubscriberDetailsScreen extends ConsumerWidget {
                                         ),
                                       ),
                                       Text(
-                                        dateFormatter.format(item.createdAt.toLocal()),
-                                        style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                                        dateFormatter
+                                            .format(item.createdAt.toLocal()),
+                                        style: const TextStyle(
+                                            fontSize: 11,
+                                            color: AppColors.textSecondary),
                                       ),
                                     ],
                                   ),
@@ -510,7 +593,9 @@ class SubscriberDetailsScreen extends ConsumerWidget {
                                     ),
                                     Text(
                                       'المتبقي: ${currencyFormatter.format(item.remainingDebt)} د.ع',
-                                      style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                                      style: const TextStyle(
+                                          fontSize: 11,
+                                          color: AppColors.textSecondary),
                                     ),
                                   ],
                                 ),
@@ -522,16 +607,18 @@ class SubscriberDetailsScreen extends ConsumerWidget {
                                     size: 19,
                                     color: AppColors.secondary,
                                   ),
-                                  onPressed: () => _showEditTransactionDialog(context, ref, item),
+                                  onPressed: () => _showEditTransactionDialog(
+                                      context, ref, item),
                                 ),
                               ],
                             ),
-
-                            if (item.notes != null && item.notes!.isNotEmpty) ...[
+                            if (item.notes != null &&
+                                item.notes!.isNotEmpty) ...[
                               const SizedBox(height: 10),
                               Container(
                                 width: double.infinity,
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 8),
                                 decoration: BoxDecoration(
                                   color: AppColors.background,
                                   borderRadius: BorderRadius.circular(8),
@@ -540,12 +627,16 @@ class SubscriberDetailsScreen extends ConsumerWidget {
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Icon(Icons.edit_note, size: 16, color: AppColors.textSecondary),
+                                    const Icon(Icons.edit_note,
+                                        size: 16,
+                                        color: AppColors.textSecondary),
                                     const SizedBox(width: 6),
                                     Expanded(
                                       child: Text(
                                         item.notes!,
-                                        style: const TextStyle(fontSize: 12, color: AppColors.textPrimary),
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            color: AppColors.textPrimary),
                                       ),
                                     ),
                                   ],
@@ -564,7 +655,8 @@ class SubscriberDetailsScreen extends ConsumerWidget {
                     child: CircularProgressIndicator(),
                   ),
                 ),
-                error: (err, _) => Center(child: Text('خطأ في جلب الحركات: $err')),
+                error: (err, _) =>
+                    Center(child: Text('خطأ في جلب الحركات: $err')),
               ),
             ],
           ),

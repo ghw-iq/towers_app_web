@@ -211,6 +211,7 @@ class AppService {
     SubscriptionPlan? plan,
     double? sellingPrice,
     String paymentMode = 'credit',
+    DateTime? transactionDate,
   }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('المستخدم غير مسجل الدخول');
@@ -245,6 +246,7 @@ class AppService {
       }
     }
 
+    final effectiveDate = transactionDate?.toUtc() ?? DateTime.now().toUtc();
     final subscriberRow = <String, dynamic>{
       'user_id': userId,
       'tower_id': towerId,
@@ -252,7 +254,7 @@ class AppService {
       'phone': cleanPhone,
       'debt_amount': finalDebt,
       'paid_amount': finalPaid,
-      'last_debt_updated_at': DateTime.now().toUtc().toIso8601String(),
+      'last_debt_updated_at': effectiveDate.toIso8601String(),
     };
     if (ipAddress?.trim().isNotEmpty == true) {
       subscriberRow['ip_address'] = ipAddress!.trim();
@@ -293,6 +295,7 @@ class AppService {
         'amount': initialDebt,
         'remaining_debt': finalDebt,
         'notes': 'دين افتتاحي سابق عند إنشاء المشترك',
+        'created_at': effectiveDate.toIso8601String(),
       });
     }
 
@@ -315,6 +318,7 @@ class AppService {
         'notes': isCash
             ? 'تفعيل اشتراك (${plan.name}) - نقداً للصندوق'
             : 'تفعيل اشتراك (${plan.name}) - آجل على الدين',
+        'created_at': effectiveDate.toIso8601String(),
       });
     }
   }
@@ -371,13 +375,15 @@ class AppService {
     SubscriptionPlan? plan,
     double? sellingPrice,
     String? paymentMode,
+    DateTime? transactionDate,
   }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('المستخدم غير مسجل الدخول');
 
+    final effectiveDate = transactionDate?.toUtc() ?? DateTime.now().toUtc();
     final updateData = <String, dynamic>{
       'debt_amount': newDebtAmount,
-      'last_debt_updated_at': DateTime.now().toUtc().toIso8601String(),
+      'last_debt_updated_at': effectiveDate.toIso8601String(),
     };
 
     if ((transactionType == 'payment' ||
@@ -404,6 +410,7 @@ class AppService {
       'amount': changeAmount,
       'remaining_debt': newDebtAmount,
       'notes': notes?.trim().isEmpty == true ? null : notes?.trim(),
+      'created_at': effectiveDate.toIso8601String(),
     };
 
     if (plan != null && sellingPrice != null) {
@@ -422,6 +429,7 @@ class AppService {
     required SubscriberTransaction oldTx,
     required double newAmount,
     String? newNotes,
+    DateTime? newCreatedAt,
   }) async {
     final subData = await _client
         .from(AppTables.subscribers)
@@ -465,11 +473,19 @@ class AppService {
       debtShift = delta;
     }
 
-    await _client.from(AppTables.subscribers).update({
+    final subscriberUpdate = <String, dynamic>{
       'debt_amount': newSubDebt,
       'paid_amount': newSubPaid,
       'last_debt_updated_at': DateTime.now().toUtc().toIso8601String(),
-    }).eq('id', oldTx.subscriberId);
+    };
+    if (newCreatedAt != null) {
+      subscriberUpdate['last_debt_updated_at'] =
+          newCreatedAt.toUtc().toIso8601String();
+    }
+    await _client
+        .from(AppTables.subscribers)
+        .update(subscriberUpdate)
+        .eq('id', oldTx.subscriberId);
 
     final txUpdate = <String, dynamic>{
       'amount': newAmount,
@@ -479,6 +495,9 @@ class AppService {
           ? null
           : newNotes.trim(),
     };
+    if (newCreatedAt != null) {
+      txUpdate['created_at'] = newCreatedAt.toUtc().toIso8601String();
+    }
 
     if (oldTx.planName != null && oldTx.costPrice != null) {
       txUpdate['selling_price'] = newAmount;
